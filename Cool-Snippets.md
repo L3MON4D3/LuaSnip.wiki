@@ -9,7 +9,7 @@ rec_ls = function()
 		c(1, {
 			-- important!! Having the sn(...) as the first choice will cause infinite recursion.
 			t({""}),
-			-- The same dynamicNode as in the snippet (and self reference).
+			-- The same dynamicNode as in the snippet (also note: self reference).
 			sn(nil, {t({"", "\t\\item "}), i(1), d(2, rec_ls, {})}),
 		}),
 	});
