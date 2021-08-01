@@ -76,5 +76,5 @@ pair('"', '"', neg, even_count),
 pair("`", "`", neg, even_count),
 ```
 
-These snippets make use of the expand-condition to only trigger if a closing end of the pair is missing (lots of false positives and negatives, eg. if the closing part from a paren higher up in the text is on the current line).  
+These snippets make use of the expand-condition to only trigger if a closing end of the pair is missing (lots of false positives and negatives, eg. if the closing part from a paren higher up in the text is on the current line, but it works more oft than not).  
 Another nice thing is using a function to create similar snippets.
