@@ -59,9 +59,9 @@ end
 local function pair(pair_begin, pair_end, expand_func, ...)
 	-- triggerd by opening part of pair, wordTrig=false to trigger anywhere.
 	-- ... is used to pass any args following the expand_func to it.
-	return s(
-		{trig = pair_begin, wordTrig=false},
-		{t({pair_begin}), i(1), t({pair_end})},
+	return s({trig = pair_begin, wordTrig=false},{
+			t({pair_begin}), i(1), t({pair_end})
+		},
 		expand_func, ..., pair_begin, pair_end)
 end
 
