@@ -20,6 +20,6 @@ require'luasnip'.config.setup({
 })
 ```
 
-This adds an orange dot to the end of the line if inside a choiceNode, and a blue one if inside a insertNode:
+This adds an orange dot to the end of the line if inside a `choiceNode`, and a blue one if inside an `insertNode`:
 
 ![showcase](https://user-images.githubusercontent.com/41961280/129458121-feb6510f-bec8-4146-a22f-e559bc7b00c7.gif)
