@@ -1,6 +1,6 @@
 ## ChoiceNode-Popup
 
-![showcase](https://user-images.githubusercontent.com/41961280/131246899-4b2f164a-e0a4-46f1-868e-b5613cfba4bd.gif)
+![showcase](https://user-images.githubusercontent.com/41961280/131256798-d1da1654-b53f-4eb9-9d79-9ea95eda79c5.gif)
 ```lua
 local current_win
 function choice_popup(choiceNode)
