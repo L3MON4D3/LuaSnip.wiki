@@ -13,7 +13,6 @@ function choice_popup(choiceNode)
 		end
 		vim.api.nvim_buf_set_text(buf, 0,0,0,0, buf_text)
 		local w, h = vim.lsp.util._make_floating_popup_size(buf_text)
-		local r, c = unpack(choiceNode.mark:pos_begin())
 		current_win = vim.api.nvim_open_win(buf, false, {
 			-- open one row beneath cursor.
 			relative = "cursor", width=w, height=h, row = 1, col = 0, style="minimal"})
