@@ -55,14 +55,20 @@ local function neg(fn, ...)
 	return not fn(...)
 end
 
+local function part(fn, ...)
+	local args = {...}
+	return function() return fn(unpack(args)) end
+end
+
 -- This makes creation of pair-type snippets easier.
 local function pair(pair_begin, pair_end, expand_func, ...)
 	-- triggerd by opening part of pair, wordTrig=false to trigger anywhere.
 	-- ... is used to pass any args following the expand_func to it.
 	return s({trig = pair_begin, wordTrig=false},{
 			t({pair_begin}), i(1), t({pair_end})
-		},
-		expand_func, ..., pair_begin, pair_end)
+		}, {
+			condition = part(expand_func, part(..., pair_begin, pair_end))
+		})
 end
 
 ...
