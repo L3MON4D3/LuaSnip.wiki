@@ -1,45 +1,74 @@
 ## ChoiceNode-Popup
+![showcase](https://user-images.githubusercontent.com/17103748/131396051-1b87464c-ff0a-470f-8064-d13becdd7053.gif)
 
-![showcase](https://user-images.githubusercontent.com/41961280/131256798-d1da1654-b53f-4eb9-9d79-9ea95eda79c5.gif)
 ```lua
+local current_nsid = vim.api.nvim_create_namespace("LuaSnipChoiceListSelections")
+local current_win = nil
+
+
 local function window_for_choiceNode(choiceNode)
 	local buf = vim.api.nvim_create_buf(false, true)
 	local buf_text = {}
+        local row_selection = 0
 	for _, node in ipairs(choiceNode.choices) do
+                -- find one that is currently choice, in order for us to highlight it
+                if node == choiceNode.active_choice then
+                    row_selection = _
+                end
 		vim.list_extend(buf_text, node:get_docstring())
 	end
+
 	vim.api.nvim_buf_set_text(buf, 0,0,0,0, buf_text)
 	local w, h = vim.lsp.util._make_floating_popup_size(buf_text)
 
+        -- adding highlight so we can see which one is been selected.
+        local extmark = vim.api.nvim_buf_set_extmark(buf,current_nsid,row_selection - 1,0,
+                {hl_group = 'incsearch',end_line = row_selection})
+
 	-- shows window at beginning of choiceNode.
-	return vim.api.nvim_open_win(buf, false, {
-		relative = "win", width=w, height=h, bufpos = choiceNode.mark:pos_begin_end(), style="minimal"})
+	local win = vim.api.nvim_open_win(buf, false, {
+		relative = "win", width = w, height = h, bufpos = choiceNode.mark:pos_begin_end(), style = "minimal", border = 'rounded'})
+
+        -- return with 3 main important so we can use them again
+        return {win_id = win,extmark = extmark,buf = buf}
 end
 
-local current_win = nil
 function choice_popup(choiceNode)
 	-- build stack for nested choiceNodes.
 	if current_win then
 		vim.api.nvim_win_close(current_win.win_id, true)
+                vim.api.nvim_buf_del_extmark(current_win.buf,current_nsid,current_win.extmark)
 	end
+        local create_win = window_for_choiceNode(choiceNode)
 	current_win = {
-		win_id = window_for_choiceNode(choiceNode),
+		win_id = create_win.win_id,
 		prev = current_win,
-		node = choiceNode
+		node = choiceNode,
+                extmark = create_win.extmark,
+                buf = create_win.buf
 	}
 end
 
 function update_choice_popup(choiceNode)
-	vim.api.nvim_win_close(current_win.win_id, true)
-	current_win.win_id = window_for_choiceNode(choiceNode)
+    vim.api.nvim_win_close(current_win.win_id, true)
+    vim.api.nvim_buf_del_extmark(current_win.buf,current_nsid,current_win.extmark)
+    local create_win = window_for_choiceNode(choiceNode)
+    current_win.win_id = create_win.win_id
+    current_win.extmark = create_win.extmark
+    current_win.buf = create_win.buf
 end
 
 function choice_popup_close()
 	vim.api.nvim_win_close(current_win.win_id, true)
+        vim.api.nvim_buf_del_extmark(current_win.buf,current_nsid,current_win.extmark)
+        -- now we are checking if we still have previous choice we were in after exit nested choice
 	current_win = current_win.prev
 	if current_win then
 		-- reopen window further down in the stack.
-		current_win.win_id = window_for_choiceNode(current_win.node)
+                local create_win = window_for_choiceNode(current_win.node)
+                current_win.win_id = create_win.win_id
+                current_win.extmark = create_win.extmark
+                current_win.buf = create_win.buf
 	end
 end
 
