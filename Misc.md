@@ -5,32 +5,37 @@
 local current_nsid = vim.api.nvim_create_namespace("LuaSnipChoiceListSelections")
 local current_win = nil
 
-
 local function window_for_choiceNode(choiceNode)
-	local buf = vim.api.nvim_create_buf(false, true)
-	local buf_text = {}
-        local row_selection = 0
-	for _, node in ipairs(choiceNode.choices) do
-                -- find one that is currently choice, in order for us to highlight it
-                if node == choiceNode.active_choice then
-                    row_selection = _
-                end
-		vim.list_extend(buf_text, node:get_docstring())
-	end
+    local buf = vim.api.nvim_create_buf(false, true)
+    local buf_text = {}
+    local row_selection = 0
+    local row_offset = 0
+    local text
+    for _, node in ipairs(choiceNode.choices) do
+        text = node:get_docstring()
+        -- find one that is currently showing
+        if node == choiceNode.active_choice then
+            -- current line is starter from buffer list which is length usually
+            row_selection = #buf_text
+            -- finding how many lines total within a choice selection
+            row_offset = #text
+        end
+        vim.list_extend(buf_text, text)
+    end
 
-	vim.api.nvim_buf_set_text(buf, 0,0,0,0, buf_text)
-	local w, h = vim.lsp.util._make_floating_popup_size(buf_text)
+    vim.api.nvim_buf_set_text(buf, 0,0,0,0, buf_text)
+    local w, h = vim.lsp.util._make_floating_popup_size(buf_text)
 
-        -- adding highlight so we can see which one is been selected.
-        local extmark = vim.api.nvim_buf_set_extmark(buf,current_nsid,row_selection - 1,0,
-                {hl_group = 'incsearch',end_line = row_selection})
+    -- adding highlight so we can see which one is been selected.
+    local extmark = vim.api.nvim_buf_set_extmark(buf,current_nsid,row_selection ,0,
+        {hl_group = 'incsearch',end_line = row_selection + row_offset})
 
-	-- shows window at beginning of choiceNode.
-	local win = vim.api.nvim_open_win(buf, false, {
-		relative = "win", width = w, height = h, bufpos = choiceNode.mark:pos_begin_end(), style = "minimal", border = 'rounded'})
+    -- shows window at a beginning of choiceNode.
+    local win = vim.api.nvim_open_win(buf, false, {
+        relative = "win", width = w, height = h, bufpos = choiceNode.mark:pos_begin_end(), style = "minimal", border = 'rounded'})
 
-        -- return with 3 main important so we can use them again
-        return {win_id = win,extmark = extmark,buf = buf}
+    -- return with 3 main important so we can use them again
+    return {win_id = win,extmark = extmark,buf = buf}
 end
 
 function choice_popup(choiceNode)
