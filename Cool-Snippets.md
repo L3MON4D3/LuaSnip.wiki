@@ -32,8 +32,10 @@ This snippet first expands to
 ```
 upon jumping into the `dynamicNode` and changing the choice, another `dynamicNode` (and with it, `\item`) will be inserted.
 As the `dynamicNode` is recursive, it's possible to insert as many `\item`s' as desired.
-Take care not to change the choice higher up, that will cause all following `\item`s' to disappear.
 
+![ls_showcase](https://user-images.githubusercontent.com/41961280/139741702-51f38302-0d6a-4b94-9cd4-ac39bbe364b1.gif)
+
+(The gif also showcases Luasnips ability to preserve input to collapsed choices!)
 ## All - Pairs
 ```lua
 local function char_count_same(c1, c2)
