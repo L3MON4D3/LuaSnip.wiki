@@ -102,3 +102,30 @@ The main reason for this not being the default is that it
 
 Example with `"test: ${1: this is ${2:nested} ${3:text}} ${4:yay!}"`:
 ![showcase](https://user-images.githubusercontent.com/41961280/134727915-931a62de-a74b-452e-8d33-a028c16cdd40.gif)
+
+## Only jump in the current snippet
+A slight change to the recommended nvim-cmp [setup](https://github.com/hrsh7th/nvim-cmp/wiki/Example-mappings#luasnip) where we replace `luasnip.expand_or_jumpable()` with `luasnip.expand_or_locally_jumpable()` to only jump to a snippet field if we are currently in a snippet.
+example setup:
+```lua
+cmp.setup({
+
+  -- ... Your other configuration ...
+
+  mapping = {
+
+    -- ... Your other mappings ...
+
+    ["<Tab>"] = cmp.mapping(function(fallback)
+      if cmp.visible() then
+        cmp.select_next_item()
+      elseif luasnip.expand_or_locally_jumpable() then
+        luasnip.expand_or_jump()
+      elseif has_words_before() then
+        cmp.complete()
+      else
+        fallback()
+      end
+    end, { "i", "s" }),
+  }
+}
+```
