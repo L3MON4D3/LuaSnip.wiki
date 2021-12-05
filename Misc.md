@@ -87,3 +87,94 @@ augroup END
 ]])
 ```
 This makes use of the nodeEnter/Leave/ChangeChoice events to show available choices.
+
+## Improve Language Server-Snippets
+
+This can be useful if a language server returns snippets that suffer from the limitations of
+lsp-snippets. In this particular case `clangd`s snippets for member initializatizer lists always
+look like this: `m_SomeMember(${0:m_SomeMembersType})`. This is suboptimal in some ways, mainly
+that
+- Only normal parenthesis are possible, whereas curly braces may be preferred.
+- Luasnip treats the $0-placeholder as a one-time-stop, meaning that once SELECT is exited, there's
+no way to change it.
+
+To fix this, we need to
+1. intercept and change the snippet received via LSP.
+2. override the expansion-function (here in `nvim-cmp`) to use our new snippet, if available.
+
+We override the `client.request`-function so all responses from LSP go through our function.
+There we override the handler for `"textDocument/completion"` to modify the `TextEdit` returned by the language server.
+("Inspired" by [this comment](https://github.com/hrsh7th/nvim-cmp/issues/465#issuecomment-981159946)).
+```lua
+local ls = require("luasnip")
+local s = ls.snippet
+local r = ls.restore_node
+local i = ls.insert_node
+local t = ls.text_node
+local c = ls.choice_node
+
+lspsnips = {}
+
+nvim_lsp.clangd.setup{
+	on_attach = function(client)
+		local orig_rpc_request = client.rpc.request
+		function client.rpc.request(method, params, handler, ...)
+			local orig_handler = handler
+			if method == 'textDocument/completion' then
+				-- Idiotic take on <https://github.com/fannheyward/coc-pyright/blob/6a091180a076ec80b23d5fc46e4bc27d4e6b59fb/src/index.ts#L90-L107>.
+				handler = function(...)
+					local err, result = ...
+					if not err and result then
+						local items = result.items or result
+						for _, item in ipairs(items) do
+							-- override snippets for kind `field`, matching the snippets for member initializer lists.
+							if item.kind == vim.lsp.protocol.CompletionItemKind.Field and
+								item.textEdit.newText:match("^[%w_]+%(${%d+:[%w_]+}%)$") then
+
+								local snip_text = item.textEdit.newText
+								local name = snip_text:match("^[%w_]+")
+								local type = snip_text:match("%{%d+:([%w_]+)%}")
+								-- the snippet is stored in a separate table. It is not stored in the `item` passed to
+								-- cmp, because it will be copied there and cmps [copy](https://github.com/hrsh7th/nvim-cmp/blob/ac476e05df2aab9f64cdd70b6eca0300785bb35d/lua/cmp/utils/misc.lua#L125-L143) doesn't account
+								-- for self-referential tables and metatables (rightfully so, a response from lsp
+								-- would contain neither), both of which are vital for a snippet.
+								lspsnips[snip_text] = s("", {
+									t(name),
+									c(1, {
+										-- use a restoreNode to remember the text typed here.
+										{t"(", r(1, "type", i(1, type)), t")"},
+										{t"{", r(1, "type"), t"}"},
+									}, {restore_cursor = true})
+								})
+							end
+						end
+					end
+					return orig_handler(...)
+				end
+			end
+			return orig_rpc_request(method, params, handler, ...)
+		end
+	end
+}
+```
+
+The last missing piece is changing the `"default"` snippet-expansion-function in cmp to account for our snippet:
+
+```lua
+cmp.setup {
+	snippet = {
+		expand = function(args)
+			-- check if we created a snippet for this lsp-snippet.
+			if lspsnips[args.body] then
+				-- use `snip_expand` to expand the snippet at the cursor position.
+				require("luasnip").snip_expand(lspsnips[args.body])
+			else
+				require("luasnip").lsp_expand(args.body)
+			end
+		end,
+	},
+}
+```
+
+_et voilà_:
+![output](https://user-images.githubusercontent.com/41961280/144756622-0d55714b-f768-460a-a0c3-dff3aa754a59.gif)
