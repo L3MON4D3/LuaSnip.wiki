@@ -129,3 +129,55 @@ cmp.setup({
   }
 }
 ```
+## Split up snippets by filetype, load on demand and reload after change (first iteration)
+```lua
+local luasnip = require("luasnip")
+
+function _G.snippets_clear()
+	for m, _ in pairs(luasnip.snippets) do
+		package.loaded["snippets."..m] = nil
+	end
+	luasnip.snippets = setmetatable({}, {
+		__index = function(t, k)
+			local ok, m = pcall(require, "snippets." .. k)
+			if not ok and not string.match(m, "^module.*not found:") then
+				error(m)
+			end
+			t[k] = ok and m or {}
+			return t[k]
+		end
+	})
+end
+
+_G.snippets_clear()
+
+vim.cmd [[command! LuaSnipEdit :exec 'edit ~/.config/nvim/lua/snippets/'.&filetype.'.lua']]
+
+vim.cmd [[
+augroup snippets_clear
+au!
+au BufWritePost ~/.config/nvim/lua/snippets/*.lua lua _G.snippets_clear()
+augroup END
+]]
+```
+
+This assumes that snippets for each filetype are only saved as modules in `~/.config/nvim/lua/snippets/<filetype>.lua`, i.e. `~/.config/nvim/lua/snippets/all.lua` should contain
+
+```lua
+local s = require("luasnip").snippet
+-- more requires
+
+local snippets = {
+	-- snippets as usual
+}
+
+return snippets
+```
+A command `LuaSnipEdit` is registered that will open the snippet file for the current filetype. An autocommand is used to clear the `snippets` table and force a reload when a snippet file is saved.
+
+
+### Caveats:
+- Files are sourced on demand, depending on the setup this might happend after the first keystroke or when trying to expand a snippet.
+- Because of this errors are not shown immediately after opening a buffer.
+- If the snippet file for a filetype does not exists `require` (or `pcall`?) hangs noticibly for a split second.
+- Has to be adapted for autosnippets.
