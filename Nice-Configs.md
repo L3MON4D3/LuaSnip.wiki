@@ -151,14 +151,27 @@ end
 
 _G.snippets_clear()
 
-vim.cmd [[command! LuaSnipEdit :exec 'edit ~/.config/nvim/lua/snippets/'.&filetype.'.lua']]
-
 vim.cmd [[
 augroup snippets_clear
 au!
 au BufWritePost ~/.config/nvim/lua/snippets/*.lua lua _G.snippets_clear()
 augroup END
 ]]
+
+function _G.edit_ft()
+	-- returns table like {"lua", "all"}
+	local fts = require("luasnip.util.util").get_snippet_filetypes()
+	vim.ui.select(fts, {
+		prompt = "Select which filetype to edit:"
+	}, function(item, idx)
+		-- selection aborted -> idx == nil
+		if idx then
+			vim.cmd("edit /home/simon/.config/nvim/lua/snippets/"..item..".lua")
+		end
+	end)
+end
+
+vim.cmd [[command! LuaSnipEdit :lua _G.edit_ft()]]
 ```
 
 This assumes that snippets for each filetype are only saved as modules in `~/.config/nvim/lua/snippets/<filetype>.lua`, i.e. `~/.config/nvim/lua/snippets/all.lua` should contain
@@ -173,7 +186,7 @@ local snippets = {
 
 return snippets
 ```
-A command `LuaSnipEdit` is registered that will open the snippet file for the current filetype. An autocommand is used to clear the `snippets` table and force a reload when a snippet file is saved.
+The command `LuaSnipEdit` allows the user to edit the snippets for any of the used filetypes. An autocommand is used to clear the `snippets` table and force a reload when a snippet file is saved.
 
 
 ### Caveats:
