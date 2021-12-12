@@ -166,7 +166,7 @@ function _G.edit_ft()
 	}, function(item, idx)
 		-- selection aborted -> idx == nil
 		if idx then
-			vim.cmd("edit /home/simon/.config/nvim/lua/snippets/"..item..".lua")
+			vim.cmd("edit ~/.config/nvim/lua/snippets/"..item..".lua")
 		end
 	end)
 end
