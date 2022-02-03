@@ -130,6 +130,12 @@ cmp.setup({
 }
 ```
 ## Split up snippets by filetype, load on demand and reload after change (first iteration)
+
+The general idea is to make use of the `__index`-metamethod to populate the snippet-table
+lazily: luasnip will access a `ls.snippets.<filetype>`, which will trigger the `__index`
+if the key does not yet exist (eg. if there aren't any snippets for that filetype),
+which will then load the appropriate files.
+
 ```lua
 local luasnip = require("luasnip")
 
@@ -144,6 +150,11 @@ function _G.snippets_clear()
 				error(m)
 			end
 			t[k] = ok and m or {}
+
+			-- optionally load snippets from vscode- or snipmate-library:
+			--
+			-- require("luasnip.loaders.from_vscode").load({include={k}})
+			-- require("luasnip.loaders.from_snipmate").load({include={k}})
 			return t[k]
 		end
 	})
