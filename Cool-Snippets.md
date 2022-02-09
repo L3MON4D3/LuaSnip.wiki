@@ -86,3 +86,33 @@ pair("`", "`", neg, even_count),
 
 These snippets make use of the expand-condition to only trigger if a closing end of the pair is missing (lots of false positives and negatives, eg. if the closing part from a paren higher up in the text is on the current line, but it works more oft than not).  
 Another nice thing is using a function to create similar snippets.
+
+## All - Insert space when the next character after snippet is a letter
+```lua
+  s("mk", {
+    t("$"), i(1), t("$")
+  },{
+    callbacks = {
+      -- index `-1` means the callback is on the snippet as a whole
+      [-1] = {
+        [events.leave] = function ()
+          vim.cmd([[
+            autocmd InsertCharPre <buffer> ++once lua _G.if_char_insert_space()
+          ]])
+        end
+      }
+    }
+  }),
+```
+```lua
+_G.if_char_insert_space = function ()
+  if string.find(vim.v.char, "%a") then
+    vim.v.char = " " .. vim.v.char
+  end
+end
+```
+This snippet has the following behavior after expansion: `|` represents the cursor
+- `$|$` jump -> `$$|` insert any letter -> `$$ a`
+  - `$$|` insert anything else -> `$$.`
+
+see `:h InsertCharPre` if you want to understand how it works.
