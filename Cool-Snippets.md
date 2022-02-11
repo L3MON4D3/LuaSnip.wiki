@@ -117,7 +117,7 @@ This snippet has the following behavior after expansion: `|` represents the curs
 
 see `:h InsertCharPre` if you want to understand how it works.
 
-## Python function definition with dynamic virtual text
+## Python - function definition with dynamic virtual text
 The following snippet expands to a function definition in Python and has `choiceNode`s for if a return declaration should be used and what doc-string to use:
 * None.
 * Single line.
@@ -238,3 +238,5 @@ ls.snippets = {
     },
 }
 ```
+
+![luasnip_choicenode](https://user-images.githubusercontent.com/23341710/153564260-da5b932f-f5cd-41b0-bec9-046d06787a80.gif)
