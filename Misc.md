@@ -86,7 +86,7 @@ au User LuasnipChangeChoice lua update_choice_popup(require("luasnip").session.e
 augroup END
 ]])
 ```
-This makes use of the nodeEnter/Leave/ChangeChoice events to show available choices.
+This makes use of the nodeEnter/Leave/ChangeChoice events to show available choices. A similar effect can also be achieved by overriding the `vim.ui.select`-menu and binding [`select_choice`](https://github.com/L3MON4D3/LuaSnip/blob/master/DOC.md#select_choice) to a key.
 
 ## Improve Language Server-Snippets
 
