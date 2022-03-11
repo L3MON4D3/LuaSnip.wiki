@@ -331,14 +331,17 @@ s("tab", fmt([[
 \begin{{tabular}}{{{}}}
 {}
 \end{{tabular}}
-]], {i(1, "c"), d(2, tab, {1},
-	-- Pass the functions used to manually update the dynamicNode as user args.
-	-- The n-th of these functions will be called by dynamic_node_external_update(n).
-	-- These functions are pretty simple, there's probably some cool stuff one could do
-	-- with `ui.input`
-	function(snip) snip.rows = snip.rows + 1 end,
-	-- don't drop below one.
-	function(snip) snip.rows = math.max(snip.rows - 1, 1) end)}))
+]], {i(1, "c"), d(2, tab, {1}, {
+	user_args = {
+		-- Pass the functions used to manually update the dynamicNode as user args.
+		-- The n-th of these functions will be called by dynamic_node_external_update(n).
+		-- These functions are pretty simple, there's probably some cool stuff one could do
+		-- with `ui.input`
+		function(snip) snip.rows = snip.rows + 1 end,
+		-- don't drop below one.
+		function(snip) snip.rows = math.max(snip.rows - 1, 1) end
+	}
+} )}))
 ```
 
 `<C-t>`, now calls the first function, increasing the number of rows, whereas `<C-g>` calls the second function, decreasing it.
