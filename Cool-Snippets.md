@@ -240,3 +240,71 @@ ls.snippets = {
 ```
 
 ![luasnip_choicenode](https://user-images.githubusercontent.com/23341710/153564260-da5b932f-f5cd-41b0-bec9-046d06787a80.gif)
+
+
+## Python - init function with dynamic initializer list
+This is just the solution I decided to use. With help of @L3MON4D3 we developed multiple solutions see [this issue](https://github.com/L3MON4D3/LuaSnip/issues/328#issuecomment-1064039287) including one using a similar functionality like the latex tabular macro (see [dynamicnode with user input](https://github.com/L3MON4D3/LuaSnip/wiki/Misc#dynamicnode-with-user-input)).
+
+```lua
+local ls        = require"luasnip"
+local s         = ls.snippet
+local sn        = ls.snippet_node
+local t         = ls.text_node
+local i         = ls.insert_node
+local c         = ls.choice_node
+local d         = ls.dynamic_node
+local r         = ls.restore_node
+local fmt       = require("luasnip.extras.fmt").fmt
+
+-- see latex infinite list for the idea. Allows to keep adding arguments via choice nodes.
+local function py_init()
+  return
+    c(1, {
+      t(""),
+      sn(1, {
+        t(", "),
+        i(1),
+        d(2, py_init)
+      })
+    })
+end
+
+-- splits the string of the comma separated argument list into the arguments
+-- and returns the text-/insert- or restore-nodes
+local function to_init_assign(args)
+  local tab = {}
+  local a = args[1][1]
+  if #(a) == 0 then
+    table.insert(tab, t({"", "\tpass"}))
+  else
+    local cnt = 1
+    for e in string.gmatch(a, " ?([^,]*) ?") do
+      if #e > 0 then
+        table.insert(tab, t({"","\tself."}))
+        -- use a restore-node to be able to keep the possibly changed attribute name
+        -- (otherwise this function would always restore the default, even if the user
+        -- changed the name)
+        table.insert(tab, r(cnt, tostring(cnt), i(nil,e)))
+        table.insert(tab, t(" = "))
+        table.insert(tab, t(e))
+        cnt = cnt+1
+      end
+    end
+  end
+  return
+    sn(nil, tab)
+end
+
+-- create the actual snippet
+s("pyinit", fmt(
+  [[def __init__(self{}):{}]],
+  {
+    d(1, py_init),
+    d(2, to_init_assign, {1})
+  }))
+```
+
+![Peek 2022-03-21 15-00](https://user-images.githubusercontent.com/60581958/159277404-f462099c-6e44-41a8-a275-941dd918e0ff.gif)
+(Note about the keys: tab is my jump-key, ctrl+j/k is my change_choice-key)
+
+(Being in a choice node is indicated by a blue dot, insert nodes by a white dot at the end of the line)
