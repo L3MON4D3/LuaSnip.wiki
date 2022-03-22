@@ -320,7 +320,7 @@ As some people using [`honza/vim-snippets`](https://github.com/honza/vim-snippet
 As stated above, some implementations of this are already made for other snippet engines. However, we have `LuaSnip` and can supercharge this idea using `choice_node`s and `lua`.
 
 ### Finding the comment-string
-Instead of inventing the wheel, we will be using the amazing [`numToStr/Comment.nvim`](https://github.com/numToStr/Comment.nvim) plugin, which also has added benefits that if the plugin adds compatibility with more languages, we will get them too and that the calculation of the comment-string is based on _TreeSitter_ therefore is also correct for injected languages. Here is a function that fetches comment-strings for us to use in the snippet:
+Instead of inventing the wheel, we will be using the amazing [`numToStr/Comment.nvim`](https://github.com/numToStr/Comment.nvim) plugin, which also has added benefits that if the plugin adds compatibility with more languages, we will get them too without any work and that the calculation of the comment-string is based on _TreeSitter_ therefore is also correct for injected languages. Here is a function that fetches comment-strings for us to use in the snippet:
 ```lua
 local calculate_comment_string = require('Comment.ft').calculate
 local region = require('Comment.utils').get_region
