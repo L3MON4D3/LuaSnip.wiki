@@ -458,7 +458,8 @@ for _, v in ipairs(todo_snippet_specs) do
   -- NOTE: 3rd argument accepts nil
   table.insert(todo_comment_snippets, todo_snippet(v[1], v[2], v[3]))
 end
+
 ls.add_snippets('all', todo_comment_snippets, { type = 'snippets', key = 'todo_comments' })
 ```
 And a video of the final result:
-[![asciicast](https://asciinema.org/a/Fw8OvLvZFfFlinzH3Mv8Jmc0R.svg)](https://asciinema.org/a/Fw8OvLvZFfFlinzH3Mv8Jmc0R?t=2)
+![todo_comment_snippets](https://user-images.githubusercontent.com/56647779/159582196-4d53bb5a-85ca-493d-ad51-3f985b9243b9.gif)
