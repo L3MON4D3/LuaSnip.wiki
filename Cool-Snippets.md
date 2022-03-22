@@ -308,3 +308,157 @@ s("pyinit", fmt(
 (Note about the keys: tab is my jump-key, ctrl+j/k is my change_choice-key)
 
 (Being in a choice node is indicated by a blue dot, insert nodes by a white dot at the end of the line)
+
+## All - [`todo-comments.nvim`](https://github.com/folke/todo-comments.nvim) snippets
+
+As some people using [`honza/vim-snippets`](https://github.com/honza/vim-snippets) may know, a convenient use for snippets is to annotate your code with named comments. These comments may include additional information. The typical examples of useful information marks for the comment:
+
+1. _GitHub username_ in a repository that has more contributors
+2. _date_ when browsing code after some time has passed after the writing
+3. _email_ if you have multiple remotes for the repository and anticipate some other developer needing to contact you
+
+As stated above, some implementations of this are already made for other snippet engines. However, we have `LuaSnip` and can supercharge this idea using `choice_node`s and `lua`.
+
+### Finding the comment-string
+Instead of inventing the wheel, we will be using the amazing [`numToStr/Comment.nvim`](https://github.com/numToStr/Comment.nvim) plugin, which also has an added benefits that if the plugin adds compatibility with more languages, we will get them too and that the calculation of the comment-string is based on _TreeSitter_ therefore is also correct for injected languages. Here is a function that fetches comment-strings for us to use in the snippet:
+```lua
+local calculate_comment_string = require('Comment.ft').calculate
+local region = require('Comment.utils').get_region
+
+--- Get the comment string {beg,end} table
+---@param ctype integer 1 for `line`-comment and 2 for `block`-comment
+---@return table comment_strings {begcstring, endcstring}
+local get_cstring = function(ctype)
+  -- use the `Comments.nvim` API to fetch the comment string for the region (eq. '--%s' or '--[[%s]]' for `lua`)
+  local cstring = calculate_comment_string { ctype = ctype, range = region() } or ''
+  -- as we want only the strings themselves and not strings ready for using `format` we want to split the beginning and end
+  local cstring_table = vim.split(cstring, '%s', { plain = true, trimempty = true })
+  -- identify whether the comment-string is one or two parts and create a `{beg, end}` table for it
+  if #cstring_table == 0 then
+    return { '', '' } -- default
+  end
+  return #cstring_table == 1 and { cstring_table[1], '' } or { cstring_table[1], cstring_table[2] }
+end
+```
+Now we can use this function in any snippet we want. Next we will want some kind of snippet generation based on the input strings, but first, let us define some useful marks that can be placed after the comment.
+
+### Info marks after the comment
+We will eventually want to place the marks into a `choice_node` therefore we want them to return nodes from `LuaSnip`. First lets define some variables that we can use in the marks:
+```lua
+_G.luasnip = {}
+_G.luasnip.vars = {
+  username = 'kunzaatko',
+  email = 'martinkunz@email.cz',
+  github = 'https://github.com/kunzaatko',
+  real_name = 'Martin Kunz',
+}
+```
+Now we can use these in the marks and lets create a variety of them to choose from:
+```lua
+--- Options for marks to be used in a TODO comment
+local marks = {
+  signature = function()
+    return fmt('<{}>', i(1, _G.luasnip.vars.username))
+  end,
+  signature_with_email = function()
+    return fmt('<{}{}>', { i(1, _G.luasnip.vars.username), i(2, ' ' .. _G.luasnip.vars.email) })
+  end,
+  date_signature_with_email = function()
+    return fmt(
+      '<{}{}{}>',
+      { i(1, os.date '%d-%m-%y'), i(2, ', ' .. _G.luasnip.vars.username), i(3, ' ' .. _G.luasnip.vars.email) }
+    )
+  end,
+  date_signature = function()
+    return fmt('<{}{}>', { i(1, os.date '%d-%m-%y'), i(2, ', ' .. _G.luasnip.vars.username) })
+  end,
+  date = function()
+    return fmt('<{}>', i(1, os.date '%d-%m-%y'))
+  end,
+  empty = function()
+    return t ''
+  end,
+}
+```
+
+### `todo-comments` snippets
+Finally we will want to generate the snippets that we will use for TODO comments. As you can see in the documentation of [`todo-comments.nvim`](https://github.com/folke/todo-comments.nvim), you can create some aliases and we will use them in our snippets too. We want to create snippets that look like this:
+```
+<comment-string[1]> [name-of-comment]: {comment-text} [comment-mark] <comment-string[2]>
+```
+where `<>` are generated strings, `[]` are choices and `{}` are inputs.
+Here is an implementation of generating the nodes for the snippet.
+```lua
+local todo_snippet_nodes = function(aliases, opts)
+  local aliases_nodes = vim.tbl_map(function(alias)
+    return i(nil, alias) -- generate choices for [name-of-comment]
+  end, aliases)
+  local sigmark_nodes = {} -- choices for [comment-mark]
+  for _, mark in pairs(marks) do
+    table.insert(sigmark_nodes, mark())
+  end
+  -- format them into the actual snippet
+  local comment_node = fmta('<> <>: <> <> <><>', {
+    f(function()
+      return get_cstring(opts.ctype)[1] -- get <comment-string[1]>
+    end),
+    c(1, aliases_nodes), -- [name-of-comment]
+    i(3), -- {comment-text}
+    c(2, sigmark_nodes), -- [comment-mark]
+    f(function()
+      return get_cstring(opts.ctype)[2] -- get <comment-string[2]>
+    end),
+    i(0),
+  })
+  return comment_node
+end
+```
+As a cherry on-top, lets make some logic to generate the `name`, `docstring` and `dscr` keys of the `context` for the final snippet:
+```lua
+--- Generate a TODO comment snippet with an automatic description and docstring
+---@param context table merged with the generated context table `trig` must be specified
+---@param aliases string[]|string of aliases for the todo comment (ex.: {FIX, ISSUE, FIXIT, BUG})
+---@param opts table merged with the snippet opts table
+local todo_snippet = function(context, aliases, opts)
+  opts = opts or {}
+  aliases = type(aliases) == 'string' and { aliases } or aliases -- if we do not have aliases, be smart about the function parameters
+  context = context or {}
+  if not context.trig then
+    return error("context doesn't include a `trig` key which is mandatory", 2) -- all we need from the context is the trigger
+  end
+  opts.ctype = opts.ctype or 1 -- comment type can be passed in the `opts` table, but if it is not, we have to ensure, it is defined
+  local alias_string = table.concat(aliases, '|') -- `choice_node` documentation
+  context.name = context.name or (alias_string .. ' comment') -- generate the `name` of the snippet if not defined
+  context.dscr = context.dscr or (alias_string .. ' comment with a signature-mark') -- generate the `dscr` if not defined
+  context.docstring = context.docstring or (' {1:' .. alias_string .. '}: {3} <{2:mark}>{0} ') -- generate the `docstring` if not defined
+  local comment_node = todo_snippet_nodes(aliases, opts) -- nodes from the previously defined function for their generation
+  return s(context, comment_node, opts) -- the final todo-snippet constructed from our parameters
+end
+```
+Now we can create a todo-snippet using only one function with the right parameters. Lets create a few of them:
+```lua
+local todo_snippet_specs = {
+  { { trig = 'todo' }, 'TODO' },
+  { { trig = 'fix' }, { 'FIX', 'BUG', 'ISSUE', 'FIXIT' } },
+  { { trig = 'hack' }, 'HACK' },
+  { { trig = 'warn' }, { 'WARN', 'WARNING', 'XXX' } },
+  { { trig = 'perf' }, { 'PERF', 'PERFORMANCE', 'OPTIM', 'OPTIMIZE' } },
+  { { trig = 'note' }, { 'NOTE', 'INFO' } },
+  -- NOTE: Block commented todo-comments <kunzaatko>
+  { { trig = 'todob' }, 'TODO', { ctype = 2 } },
+  { { trig = 'fixb' }, { 'FIX', 'BUG', 'ISSUE', 'FIXIT' }, { ctype = 2 } },
+  { { trig = 'hackb' }, 'HACK', { ctype = 2 } },
+  { { trig = 'warnb' }, { 'WARN', 'WARNING', 'XXX' }, { ctype = 2 } },
+  { { trig = 'perfb' }, { 'PERF', 'PERFORMANCE', 'OPTIM', 'OPTIMIZE' }, { ctype = 2 } },
+  { { trig = 'noteb' }, { 'NOTE', 'INFO' }, { ctype = 2 } },
+}
+
+local todo_comment_snippets = {}
+for _, v in ipairs(todo_snippet_specs) do
+  -- NOTE: 3rd argument accepts nil
+  table.insert(todo_comment_snippets, todo_snippet(v[1], v[2], v[3]))
+end
+ls.add_snippets('all', todo_comment_snippets, { type = 'snippets', key = 'todo_comments' })
+```
+And a video of the final result:
+[![asciicast](https://asciinema.org/a/Fw8OvLvZFfFlinzH3Mv8Jmc0R.svg)](https://asciinema.org/a/Fw8OvLvZFfFlinzH3Mv8Jmc0R?t=2)
