@@ -311,7 +311,7 @@ s("pyinit", fmt(
 
 ## All - [`todo-comments.nvim`](https://github.com/folke/todo-comments.nvim) snippets
 
-As some people using [`honza/vim-snippets`](https://github.com/honza/vim-snippets) may know, a convenient use for snippets is to annotate your code with named comments. These comments may include additional information. The typical examples of useful information marks for the comment:
+As some people using [`honza/vim-snippets`](https://github.com/honza/vim-snippets) may know, a convenient use for snippets is to annotate your code with named comments. These comments may include additional information. Typical examples of useful information marks for the comment:
 
 1. _GitHub username_ in a repository that has more contributors
 2. _date_ when browsing code after some time has passed after the writing
