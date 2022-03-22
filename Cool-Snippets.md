@@ -462,4 +462,4 @@ end
 ls.add_snippets('all', todo_comment_snippets, { type = 'snippets', key = 'todo_comments' })
 ```
 And a video of the final result:
-![todo_comment_snippets](https://user-images.githubusercontent.com/56647779/159582196-4d53bb5a-85ca-493d-ad51-3f985b9243b9.gif)
+![todo_comments_video](https://user-images.githubusercontent.com/56647779/159585596-a947fabc-787a-4c97-afe2-59efa2fcab3e.gif)
