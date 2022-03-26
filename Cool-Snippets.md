@@ -36,6 +36,59 @@ As the `dynamicNode` is recursive, it's possible to insert as many `\item`s' as 
 ![ls_showcase](https://user-images.githubusercontent.com/41961280/139741702-51f38302-0d6a-4b94-9cd4-ac39bbe364b1.gif)
 
 (The gif also showcases Luasnips ability to preserve input to collapsed choices!)
+
+## Latex - Context-aware snippets
+
+```lua
+local tex = {}
+tex.in_mathzone = function()
+        return vim.fn['vimtex#syntax#in_mathzone']() == 1
+end
+tex.in_text = function()
+        return not tex.in_mathzone()
+end
+
+...
+
+s("dm", {
+	t({ "\\[", "\t" }),
+	i(1),
+	t({ "", "\\]" }),
+}, { condition = tex.in_text })
+```
+This snippet will only expand in text so that you may type `dm` safely in math environments.
+
+Moreover, using the following condition,
+the snippet will only be expanded in `beamer` documents.
+
+```lua
+tex.in_beamer = function()
+	local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+	for _, line in ipairs(lines) do
+		if line:match("\\documentclass{beamer}") then
+			return true
+		end
+	end
+	return false
+end
+-- or, use `vimtex` to detect
+-- tex.in_beamer = function()
+-- 	return vim.b.vimtex["documentclass"] == "beamer"
+-- end
+
+...
+
+s("bfr", {
+	t({ "\\begin{frame}", "\t\\frametitle{" }),
+	i(1, "frame title"),
+	t({ "}", "\t" }),
+	i(0),
+	t({ "", "\\end{frame}" }),
+}, { condition = tex.in_beamer })
+```
+
+Indeed, you may combine some of the conditions to build your own context-aware snippets.
+
 ## All - Pairs
 ```lua
 local function char_count_same(c1, c2)
