@@ -88,6 +88,8 @@ s("bfr", {
 ```
 
 Indeed, you may combine some of the conditions to build your own context-aware snippets.
+
+## Latex - Tabular
 With this snippet you can dynamically generate a table. It contain two main
 function. The first function return a snipnode which includes an insert node for
 each column defined by the user. 
