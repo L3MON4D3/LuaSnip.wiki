@@ -111,7 +111,7 @@ table_node= function(args)
 end
 ```
 The second one it is based on the `rec_ls` function from endless list entry.
-```
+```lua
 rec_table = function ()
 	return sn(nil, {
 		c(1, {
