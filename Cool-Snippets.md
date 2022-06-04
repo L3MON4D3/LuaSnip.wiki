@@ -357,14 +357,14 @@ local fmt       = require("luasnip.extras.fmt").fmt
 -- see latex infinite list for the idea. Allows to keep adding arguments via choice nodes.
 local function py_init()
   return
-    c(1, {
+    sn(nil, c(1, {
       t(""),
       sn(1, {
         t(", "),
         i(1),
         d(2, py_init)
       })
-    })
+    }))
 end
 
 -- splits the string of the comma separated argument list into the arguments
