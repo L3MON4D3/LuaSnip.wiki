@@ -421,21 +421,18 @@ As stated above, some implementations of this are already made for other snippet
 Instead of inventing the wheel, we will be using the amazing [`numToStr/Comment.nvim`](https://github.com/numToStr/Comment.nvim) plugin, which also has added benefits that if the plugin adds compatibility with more languages, we will get them too without any work and that the calculation of the comment-string is based on _TreeSitter_ therefore is also correct for injected languages. Here is a function that fetches comment-strings for us to use in the snippet:
 ```lua
 local calculate_comment_string = require('Comment.ft').calculate
-local region = require('Comment.utils').get_region
+local utils = require('Comment.utils')
 
 --- Get the comment string {beg,end} table
 ---@param ctype integer 1 for `line`-comment and 2 for `block`-comment
 ---@return table comment_strings {begcstring, endcstring}
 local get_cstring = function(ctype)
   -- use the `Comments.nvim` API to fetch the comment string for the region (eq. '--%s' or '--[[%s]]' for `lua`)
-  local cstring = calculate_comment_string { ctype = ctype, range = region() } or ''
-  -- as we want only the strings themselves and not strings ready for using `format` we want to split the beginning and end
-  local cstring_table = vim.split(cstring, '%s', { plain = true, trimempty = true })
-  -- identify whether the comment-string is one or two parts and create a `{beg, end}` table for it
-  if #cstring_table == 0 then
-    return { '', '' } -- default
-  end
-  return #cstring_table == 1 and { cstring_table[1], '' } or { cstring_table[1], cstring_table[2] }
+  local cstring = calculate_comment_string { ctype = ctype, range = utils.get_region() } or vim.bo.commentstring
+  -- as we want only the strings themselves and not strings ready for using `format` we want to split the left and right side
+  local left, right = utils.unwrap_cstr(cstring)
+  -- either parts can be nil that's why we check that to return empty string and lastly, create a `{left, right}` table for it
+  return { left or '', right or '' }
 end
 ```
 Now we can use this function in any snippet we want. Next we will want some kind of snippet generation based on the input strings, but first, let us define some useful marks that can be placed after the comment.
