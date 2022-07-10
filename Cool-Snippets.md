@@ -116,7 +116,7 @@ rec_table = function ()
 	return sn(nil, {
 		c(1, {
 			t({""}),
-			sn(nil, {t{"\\\\",""} ,d(1,table_node, {ai[1]}), d(2, rec, {ai[1]})})
+			sn(nil, {t{"\\\\",""} ,d(1,table_node, {ai[1]}), d(2, rec_table, {ai[1]})})
 		}),
 	});
 end
@@ -128,7 +128,7 @@ s("table", {
 	i(1,"0"),
 	t{"}",""},
 	d(2, table_node, {1}, {}),
-	d(3, rec, {1}),
+	d(3, rec_table, {1}),
 	t{"","\\end{tabular}"}
 }),
 ```
