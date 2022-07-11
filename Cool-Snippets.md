@@ -235,7 +235,6 @@ local sn = ls.snippet_node
 local isn = ls.indent_snippet_node
 local fmt = require('luasnip.extras.fmt').fmt
 local types = require("luasnip.util.types")
-local events = require("luasnip.util.events")
 
 local function node_with_virtual_text(pos, node, text)
     local nodes
@@ -247,22 +246,12 @@ local function node_with_virtual_text(pos, node, text)
         nodes = {node}
     end
     return sn(pos, nodes, {
-        callbacks = {
-            -- node has pos 1 inside the snippetNode.
-            [1] = {
-                [events.enter] = function(nd)
-                    -- node_pos: {line, column}
-                    local node_pos = nd.mark:pos_begin()
-                    -- reuse luasnips namespace, column doesn't matter, just 0 it.
-                    nd.virt_text_id = vim.api.nvim_buf_set_extmark(0, ls.session.ns_id, node_pos[1], 0, {
-                        virt_text = {{text, "GruvboxOrange"}}
-                    })
-                end,
-                [events.leave] = function(nd)
-                    vim.api.nvim_buf_del_extmark(0, ls.session.ns_id, nd.virt_text_id)
-                end
-            }
-        }
+		node_ext_opts = {
+			active = {
+				-- override highlight here ("GruvboxOrange").
+				virt_text = {{text, "GruvboxOrange"}}
+			}
+		}
     })
 end
 
@@ -287,54 +276,52 @@ end
 
 local ct = choice_text_node
 
-ls.snippets = {
-    python = {
-        s('d', fmt([[
-            def {func}({args}){ret}:
-                {doc}{body}
-        ]], {
-            func = i(1),
-            args = i(2),
-            ret = c(3, {
-                t(''),
-                sn(nil, {
-                    t(' -> '),
-                    i(1),
-                }),
-            }),
-            doc = isn(4, {ct(1, {
-                t(''),
-                -- NOTE we need to surround the `fmt` with `sn` to make this work
-                sn(1, fmt([[
-                """{desc}"""
+ls.add_snippets("python", {
+	s('d', fmt([[
+		def {func}({args}){ret}:
+			{doc}{body}
+	]], {
+		func = i(1),
+		args = i(2),
+		ret = c(3, {
+			t(''),
+			sn(nil, {
+				t(' -> '),
+				i(1),
+			}),
+		}),
+		doc = isn(4, {ct(1, {
+			t(''),
+			-- NOTE we need to surround the `fmt` with `sn` to make this work
+			sn(1, fmt([[
+			"""{desc}"""
 
-                ]], {desc = i(1)})),
-                sn(2, fmt([[
-                """{desc}
+			]], {desc = i(1)})),
+			sn(2, fmt([[
+			"""{desc}
 
-                Args:
-                {args}
+			Args:
+			{args}
 
-                Returns:
-                {returns}
-                """
+			Returns:
+			{returns}
+			"""
 
-                ]], {
-                    desc = i(1),
-                    args = i(2),  -- TODO should read from the args in the function
-                    returns = i(3),
-                })),
-            }, {
-                texts = {
-                    "(no docstring)",
-                    "(single line docstring)",
-                    "(full docstring)",
-                }
-            })}, "$PARENT_INDENT\t"),
-            body = i(0),
-        })),
-    },
-}
+			]], {
+				desc = i(1),
+				args = i(2),  -- TODO should read from the args in the function
+				returns = i(3),
+			})),
+		}, {
+			texts = {
+				"(no docstring)",
+				"(single line docstring)",
+				"(full docstring)",
+			}
+		})}, "$PARENT_INDENT\t"),
+		body = i(0),
+	}))
+})
 ```
 
 ![luasnip_choicenode](https://user-images.githubusercontent.com/23341710/153564260-da5b932f-f5cd-41b0-bec9-046d06787a80.gif)
