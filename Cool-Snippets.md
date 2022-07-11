@@ -2,6 +2,9 @@ Got a cool or useful snippet that you'd like to ~show off~ share with the commun
 Do it here! Make sure to include a short description to find snippets for a specific filetype. Other users will also surely appreciate a short explaination of that weird pattern or the 100-line dynamicNode you used ;)
 
 ## Latex - Endless list
+:warning: This is pretty hackish, and is just meant to how far luasnip can be pushed.
+For actual use, the [external update DynamicNode](https://github.com/L3MON4D3/LuaSnip/wiki/Misc#dynamicnode-with-user-input) is more capable, snippets are more readable, and its behaviour in is plain better (eg. doesn't lead to deeply nested snippets)  
+Of course, this is just a recommendation :)
 ```lua
 local rec_ls
 rec_ls = function()
