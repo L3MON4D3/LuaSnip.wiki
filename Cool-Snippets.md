@@ -422,7 +422,7 @@ local get_cstring = function(ctype)
   -- as we want only the strings themselves and not strings ready for using `format` we want to split the left and right side
   local left, right = utils.unwrap_cstr(cstring)
   -- either parts can be nil that's why we check that to return empty string and lastly, create a `{left, right}` table for it
-  return { left or '', right or '' }
+  return { left, right }
 end
 ```
 Now we can use this function in any snippet we want. Next we will want some kind of snippet generation based on the input strings, but first, let us define some useful marks that can be placed after the comment.
