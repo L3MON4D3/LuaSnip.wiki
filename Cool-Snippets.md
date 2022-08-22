@@ -421,7 +421,7 @@ local get_cstring = function(ctype)
   local cstring = calculate_comment_string { ctype = ctype, range = utils.get_region() } or vim.bo.commentstring
   -- as we want only the strings themselves and not strings ready for using `format` we want to split the left and right side
   local left, right = utils.unwrap_cstr(cstring)
-  -- either parts can be nil that's why we check that to return empty string and lastly, create a `{left, right}` table for it
+  -- create a `{left, right}` table for it
   return { left, right }
 end
 ```
