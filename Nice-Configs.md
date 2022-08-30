@@ -28,8 +28,9 @@ This adds an orange dot to the end of the line if inside a `choiceNode`, and a b
 
 ```lua
 local util = require("luasnip.util.util")
+local node_util = require("luasnip.nodes.util")
 
-require'luasnip'.config.setup({
+ls.setup({
 	parser_nested_assembler = function(_, snippet)
 		local select = function(snip, no_move)
 			snip.parent:enter_node(snip.indx)
@@ -46,19 +47,7 @@ require'luasnip'.config.setup({
 					"n",
 					true
 				)
-				local pos_begin, pos_end = snip.mark:pos_begin_end()
-				util.normal_move_on(pos_begin)
-				vim.api.nvim_feedkeys(
-					vim.api.nvim_replace_termcodes("v", true, false, true),
-					"n",
-					true
-				)
-				util.normal_move_before(pos_end)
-				vim.api.nvim_feedkeys(
-					vim.api.nvim_replace_termcodes("o<C-G>", true, false, true),
-					"n",
-					true
-				)
+				node_util.select_node(snip)
 			end
 		end
 		function snippet:jump_into(dir, no_move)
