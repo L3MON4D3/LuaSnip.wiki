@@ -1,6 +1,30 @@
 Got a cool or useful snippet that you'd like to ~show off~ share with the community?  
 Do it here! Make sure to include a short description to find snippets for a specific filetype. Other users will also surely appreciate a short explaination of that weird pattern or the 100-line dynamicNode you used ;)
 
+## Lua - New module function
+Use Treesitter to determine the name of the variable returned from the module and use that as the function's parent, with a choice node to swap between static function (`Module.fn_name`) vs. instance method (`Module:fn_name`) syntax.
+```lua
+s(
+  'mfn',
+  c(1, {
+    fmt('function {}.{}({})\n  {}\nend', {
+      f(get_returned_mod_name, {}),
+      i(1),
+      i(2),
+      i(3),
+    }),
+    fmt('function {}:{}({})\n  {}\nend', {
+      f(get_returned_mod_name, {}),
+      i(1),
+      i(2),
+      i(3),
+    }),
+  })
+)
+```
+![CleanShot 2022-12-22 at 08 25 35](https://user-images.githubusercontent.com/8648891/209146598-8846c3e0-2673-43bb-8a36-76ff0d119d78.gif)
+
+
 ## Latex - Endless list
 :warning: This is pretty hackish, and is just meant to how far luasnip can be pushed.
 For actual use, the [external update DynamicNode](https://github.com/L3MON4D3/LuaSnip/wiki/Misc#dynamicnode-with-user-input) is more capable, snippets are more readable, and its behaviour in is plain better (eg. doesn't lead to deeply nested snippets)  
