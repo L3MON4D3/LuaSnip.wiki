@@ -83,7 +83,21 @@ s("dm", {
 	t({ "", "\\]" }),
 }, { condition = tex.in_text })
 ```
-This snippet will only expand in text so that you may type `dm` safely in math environments.
+This snippet will only expand in text so that you may type `dm` safely in math environments. For other environments, use this multipurpose function: 
+
+> Note: requires [VimTeX](https://github.com/lervag/vimtex) for this to work.
+
+```lua 
+local function env(name) 
+    local is_inside = vim.fn['vimtex#env#is_inside'](name)
+    return (is_inside[1] > 0 and is_inside[2] > 0)
+end
+
+-- Example: use only in TikZ environments. Note a helper for each environment has to be defined.
+local function tikz()
+    return env("tikzpicture")
+end
+```
 
 Moreover, using the following condition,
 the snippet will only be expanded in `beamer` documents.
@@ -115,6 +129,39 @@ s("bfr", {
 ```
 
 Indeed, you may combine some of the conditions to build your own context-aware snippets.
+
+A possible use case is using snippets of the corresponding language in `minted` environments (which also uses [Condition Objects](https://github.com/L3MON4D3/LuaSnip/blob/master/DOC.md#condition-objects) and requires [VimTeX](https://github.com/lervag/vimtex)). 
+
+```lua
+-- Imports, Define Conditions
+local conds = require("luasnip.extras.expand_conditions")
+local make_condition = require("luasnip.extras.conditions").make_condition
+
+local function tex()
+    return vim.bo.filetype == "tex"
+end
+
+local function python()
+    return vim.bo.filetype == "python"
+end
+
+local function mintedPython()
+    return vim.fn['vimtex#syntax#in']("texMintedZonePython") == 1
+end
+
+local pyfile = make_condition(python)
+local texfile = make_condition(tex)
+local pymint = make_condition(mintedPython)
+
+-- example snippet 
+autosnippet(
+    "pytest",
+	{ t("this triggers only in python files, or in tex files with minted enabled with python") },
+	{ condition = pyfile + (texfile * pymint), show_condition = pyfile + (texfile * pymint) }
+	),
+```
+![codetest](https://user-images.githubusercontent.com/82856360/210283788-5e3e70ce-f575-46a4-808c-34a5e64a9c97.gif)
+
 
 ## Latex - Tabular
 With this snippet you can dynamically generate a table. It contain two main
