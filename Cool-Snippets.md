@@ -160,7 +160,7 @@ autosnippet(
 	{ condition = pyfile + (texfile * pymint), show_condition = pyfile + (texfile * pymint) }
 	),
 ```
-![codetest](https://user-images.githubusercontent.com/82856360/210283788-5e3e70ce-f575-46a4-808c-34a5e64a9c97.gif)
+![codetest](https://evesdropper.dev/assets/gif/codetest-revised.gif)
 
 
 ## Latex - Tabular
