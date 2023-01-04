@@ -208,6 +208,58 @@ s("table", {
 ```
 ![Peek 2022-06-01 16-31](https://user-images.githubusercontent.com/68747055/171431041-0469ba4b-4e18-411e-8b03-d82332a41f10.gif)
 
+## Latex - Integrals
+A snippet to support multiple integrals with support for surface/volume integrals as well, which uses dynamic nodes with choice nodes.
+
+```lua 
+-- integral functions
+-- generate \int_{<>}^{<>}
+local int1 = function(args, snip)
+    local vars = tonumber(snip.captures[1])
+    local nodes = {}
+    for j = 1, vars do
+	table.insert(nodes, t("\\int_{"))
+	table.insert(nodes, r(2*j-1, "lb" .. tostring(j), i(1))) -- thanks L3MON4D3 for finding the index issue
+	table.insert(nodes, t("}^{"))
+	table.insert(nodes, r(2*j, "ub" .. tostring(j), i(1))) -- please remember to count and don't be like me
+	table.insert(nodes, t("} "))
+    end
+    return sn(nil, nodes)
+end
+
+-- generate \dd <>
+local int2 = function(args, snip)
+    local vars = tonumber(snip.captures[1])
+    local nodes = {}
+    for j = 1, vars do
+	table.insert(nodes, t(" \\dd "))
+	table.insert(nodes, r(j, "var" .. tostring(j), i(1)))
+    end
+    return sn(nil, nodes)
+end
+
+
+autosnippet(
+    { trig = "(%d)int", name = "multi integrals", dscr = "please work", regTrig = true, hidden = false },
+    fmt([[ 
+    <> <> <> <>
+    ]],{c(1, { fmta([[
+    \<><>nt_{<>}
+    ]], {c(1, { t(""), t("o") }),
+	f(function(_, parent, snip)
+	    inum = tonumber(parent.parent.captures[1]) -- this guy's lineage looking like a research lab's
+	    res = string.rep("i", inum)
+	    return res
+	end), i(2),}), d(nil, int1),}),
+	i(2), d(3, int2), i(0),},
+        { delimiters = "<>" }),
+	{ condition = math, show_condition = math }),
+
+```
+
+![integral](https://user-images.githubusercontent.com/82856360/210464574-10121fce-097c-4579-91b9-9efa4f05f666.gif)
+
+
 ## All - Pairs
 ```lua
 local function char_count_same(c1, c2)
