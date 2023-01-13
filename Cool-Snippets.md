@@ -341,6 +341,122 @@ This snippet has the following behavior after expansion: `|` represents the curs
 
 see `:h InsertCharPre` if you want to understand how it works.
 
+## Rust - Common snippets 
+
+Here are some Rust snippets to make your life a bit easier.
+
+### Atributes
+- **derivedebug** expands to the outer attribute: ``#[derive(Debug)]``
+- **deadcode** expands to the outer attribute:  ``#[allow(dead_code)]``
+- **allowfreedom** expands to the inner attribute: ``#![allow(clippy::disallowed_names, unused_variables, dead_code)]``
+- **clippypedantic** expands to the inner attribute: ``#![warn(clippy::all, clippy::pedantic)]``
+
+### Print
+
+**print** expands to:
+- ``println!("(1) {:?}", (0));``  
+or:
+- ``println!("(1) {(0):?}");``  
+(Comment one out)
+
+### For loop
+
+**for** expands to:
+```rust
+for (1) in (2) {
+    (0)
+}
+```
+
+### Struct
+
+**struct** expands to:
+```rust
+#[derive(Debug)]
+struct (1) {
+    (0)
+}
+```
+
+### Tests
+
+**test** expands to:
+```rust
+#[test]
+fn (1) () {
+    assert (0)
+}
+```
+
+**testcfg** expands to:
+```rust 
+#[cfg(test)]
+mod (1) {
+    #[test]
+    fn (2) () {
+        assert (0)
+    }
+}
+```
+
+### Snippets
+```lua
+rust = {
+
+  s('derivedebug', t '#[derive(Debug)]'),
+  s('deadcode', t '#[allow(dead_code)]'),
+  s('allowfreedom', t '#![allow(clippy::disallowed_names, unused_variables, dead_code)]'),
+
+  s('clippypedantic', t '#![warn(clippy::all, clippy::pedantic)]'),
+
+  s('print', {
+    -- t {'println!("'}, i(1), t {' {:?}", '}, i(0), t {');'}}),
+    t {'println!("'}, i(1), t {' {'}, i(0), t {':?}");'}}),
+
+  s('for',
+  {
+  t {'for '}, i(1), t {' in ' }, i(2), t {' {', ''},
+        i(0),
+  t {'}', ''},
+  }),
+
+  s('struct',
+  {
+    t {'#[derive(Debug)]', ''},
+    t {'struct '}, i(1), t {' {', ''},
+      i(0),
+    t {'}', ''},
+  }),
+
+  s('test',
+  {
+      t {'#[test]', ''},
+      t {'fn '}, i(1), t {'() {', ''},
+      t {'	assert'}, i(0), t {'', ''},
+      t {'}'},
+  }),
+
+  s('testcfg',
+  {
+    t {'#[cfg(test)]', ''},
+    t {'mod '}, i(1), t {' {', ''},
+    t {'	#[test]', ''},
+    t {'	fn '}, i(2), t {'() {', ''},
+    t {'		assert'}, i(0), t {'', ''},
+    t {'	}', ''},
+    t {'}'},
+  }),
+
+  s('if',
+  {
+    t {'if '}, i(1), t {' {', ''},
+     i(0),
+    t {'}'},
+  }),
+},
+
+```
+
 ## Python - function definition with dynamic virtual text
 The following snippet expands to a function definition in Python and has `choiceNode`s for if a return declaration should be used and what doc-string to use:
 * None.
