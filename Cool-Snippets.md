@@ -345,13 +345,13 @@ see `:h InsertCharPre` if you want to understand how it works.
 
 Here are some Rust snippets to make your life a bit easier.
 
-### Atributes
+### 🦀 Atributes
 - **derivedebug** expands to the outer attribute: ``#[derive(Debug)]``
 - **deadcode** expands to the outer attribute:  ``#[allow(dead_code)]``
 - **allowfreedom** expands to the inner attribute: ``#![allow(clippy::disallowed_names, unused_variables, dead_code)]``
 - **clippypedantic** expands to the inner attribute: ``#![warn(clippy::all, clippy::pedantic)]``
 
-### Print
+### 🦀 Println
 
 **print** expands to:
 - ``println!("(1) {:?}", (0));``  
@@ -359,7 +359,7 @@ or:
 - ``println!("(1) {(0):?}");``  
 (Comment one out)
 
-### For loop
+### 🦀 For loop
 
 **for** expands to:
 ```rust
@@ -368,7 +368,7 @@ for (1) in (2) {
 }
 ```
 
-### Struct
+### 🦀 Struct
 
 **struct** expands to:
 ```rust
@@ -378,7 +378,7 @@ struct (1) {
 }
 ```
 
-### Tests
+### 🦀 Tests
 
 **test** expands to:
 ```rust
@@ -399,7 +399,7 @@ mod (1) {
 }
 ```
 
-### Source
+### 🦀 Source
 ```lua
 rust = {
 
