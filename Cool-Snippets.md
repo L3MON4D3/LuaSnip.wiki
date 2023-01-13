@@ -399,7 +399,7 @@ mod (1) {
 }
 ```
 
-### Snippets
+### Source
 ```lua
 rust = {
 
