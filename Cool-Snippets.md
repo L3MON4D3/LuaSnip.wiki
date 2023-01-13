@@ -341,7 +341,7 @@ This snippet has the following behavior after expansion: `|` represents the curs
 
 see `:h InsertCharPre` if you want to understand how it works.
 
-## Rust - Common snippets 
+## Rust - Common snippets 🦀 
 
 Here are some Rust snippets to make your life a bit easier.
 
