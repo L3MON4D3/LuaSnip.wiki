@@ -359,6 +359,13 @@ or:
 - ``println!("(1) {(0):?}");``  
 (Comment one out)
 
+### 🦀 Turbofish
+
+**:turbofish** expands to:
+```rust
+::<$0>
+```
+
 ### 🦀 For loop
 
 **for** expands to:
@@ -408,6 +415,8 @@ rust = {
   s('allowfreedom', t '#![allow(clippy::disallowed_names, unused_variables, dead_code)]'),
 
   s('clippypedantic', t '#![warn(clippy::all, clippy::pedantic)]'),
+
+  s(':turbofish', { t {'::<'}, i(0), t {'>'} }),
 
   s('print', {
     -- t {'println!("'}, i(1), t {' {:?}", '}, i(0), t {');'}}),
