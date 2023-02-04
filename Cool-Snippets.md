@@ -25,7 +25,9 @@ s(
 ![CleanShot 2022-12-22 at 08 25 35](https://user-images.githubusercontent.com/8648891/209146598-8846c3e0-2673-43bb-8a36-76ff0d119d78.gif)
 
 
-## Latex - Endless list
+## LaTeX
+
+### Endless List
 :warning: This is pretty hackish, and is just meant to how far luasnip can be pushed.
 For actual use, the [external update DynamicNode](https://github.com/L3MON4D3/LuaSnip/wiki/Misc#dynamicnode-with-user-input) is more capable, snippets are more readable, and its behaviour in is plain better (eg. doesn't lead to deeply nested snippets)  
 Of course, this is just a recommendation :)
@@ -64,7 +66,7 @@ As the `dynamicNode` is recursive, it's possible to insert as many `\item`s' as 
 
 (The gif also showcases Luasnips ability to preserve input to collapsed choices!)
 
-## Latex - Context-aware snippets
+### Context-aware Snippets
 
 ```lua
 local tex = {}
@@ -163,7 +165,7 @@ autosnippet(
 ![codetest](https://evesdropper.dev/assets/gif/codetest-revised.gif)
 
 
-## Latex - Tabular
+### Tabular
 With this snippet you can dynamically generate a table. It contain two main
 function. The first function return a snipnode which includes an insert node for
 each column defined by the user. 
@@ -208,7 +210,7 @@ s("table", {
 ```
 ![Peek 2022-06-01 16-31](https://user-images.githubusercontent.com/68747055/171431041-0469ba4b-4e18-411e-8b03-d82332a41f10.gif)
 
-## Latex - Integrals
+### Integrals
 A snippet to support multiple integrals with support for surface/volume integrals as well, which uses dynamic nodes with choice nodes.
 
 ```lua 
@@ -258,6 +260,62 @@ autosnippet(
 ```
 
 ![integral](https://user-images.githubusercontent.com/82856360/210464574-10121fce-097c-4579-91b9-9efa4f05f666.gif)
+
+### Custom Labels/References
+
+Use choice and dynamic nodes with `user_args` to generate concise and clear labels to be referenced in math notes. Additional second argument supports a personal preamble setup with `tcolorbox` and `newenvironmentx, xargs`.
+
+```lua
+-- personal util 
+local function isempty(s) --util 
+    return s == nil or s == ''
+end
+
+-- label util 
+local generate_label = function(args, parent, _, user_arg1, user_arg2)
+    if user_arg2 ~= "xargs" then
+        delims = {"\\label{", "}"} -- chooses surrounding environment based on arg2 - tcolorboxes use xargs
+    else
+        delims = {"[", "]"}
+    end
+    if isempty(user_arg1) then
+        return sn(nil, fmta([[
+        \label{<>} -- creates a general label
+        ]], {i(1)}))
+    else
+        return sn(nil, fmta([[
+        <><>:<><> -- creates a specialized label
+        ]], {t(delims[1]), t(user_arg1), i(1), t(delims[2])}))
+    end
+end
+
+-- generates \section{$1}(\label{sec:$1})?
+s(
+    { trig = "#", hidden = true, priority = 250 },
+    fmt(
+    [[
+    \section{<>}<>
+    <>]],
+    { i(1), c(2, {t(""), d(1, generate_label, {}, {user_args={"sec"}} )
+    }), i(0) },
+    { delimiters = "<>" }
+    )
+),
+
+-- generates \begin{definition}[$1]([def:$2])?{ ...
+s(
+    { trig = "adef", name = "add definition", dscr = "add definition box" },
+    fmt(
+    [[ 
+    \begin{definition}[<>]<>{<>
+    }
+    \end{definition}]],
+    { i(1), c(2, {t(""), d(1, generate_label, {}, {user_args={"def", "xargs"}})}), i(0) },
+    { delimiters = "<>" }
+    )
+),
+```
+![labels](https://user-images.githubusercontent.com/82856360/216792775-b9ac7b6f-59a6-44ce-8e2a-de8ab556c72d.gif)
 
 
 ## All - Pairs
