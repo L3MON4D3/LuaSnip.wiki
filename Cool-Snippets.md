@@ -278,13 +278,13 @@ local generate_label = function(args, parent, _, user_arg1, user_arg2)
     else
         delims = {"[", "]"}
     end
-    if isempty(user_arg1) then
+    if isempty(user_arg1) then  -- creates a general label
         return sn(nil, fmta([[
-        \label{<>} -- creates a general label
+        \label{<>}
         ]], {i(1)}))
     else
-        return sn(nil, fmta([[
-        <><>:<><> -- creates a specialized label
+        return sn(nil, fmta([[ -- creates a specialized label
+        <><>:<><>
         ]], {t(delims[1]), t(user_arg1), i(1), t(delims[2])}))
     end
 end
