@@ -88,3 +88,9 @@ to `require("luasnip").setup()` ([DOC/Config-Reference](https://github.com/L3MON
 
 LuaSnip allows one to jump through previous unfinished snippets even after leaving insert mode.
 If you find this behavior confusing you can disable it, see [#656](https://github.com/L3MON4D3/LuaSnip/issues/656) and in particular [#656 (comment)](https://github.com/L3MON4D3/LuaSnip/issues/656#issuecomment-1313310146).
+
+
+## Further information
+
+- See Discussion [#545](https://github.com/L3MON4D3/LuaSnip/discussions/545) for more information, and to ask your own questions about migrating from UltiSnips.
+- [ejmastnak](https://github.com/ejmastnak)'s [detailed guide for LuaSnip](https://www.ejmastnak.com/tutorials/vim-latex/luasnip/), which also explains how to migrate to more advanced Lua snippets.
