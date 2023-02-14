@@ -62,6 +62,11 @@ The last two keymaps in the example (for `<C-E>`) are not necessary for a basic 
 For a "supertab"-like setup with `nvim-cmp`, see [`nvim-cmp`'s wiki](https://github.com/hrsh7th/nvim-cmp/wiki/Example-mappings#luasnip) (click on "Show config" under **luasnip**).
 
 
+## Edit snippets
+
+To create a keymap to edit snippets, see [DOC/EDIT_SNIPPETS](https://github.com/L3MON4D3/LuaSnip/blob/master/DOC.md#edit_snippets).
+
+
 ## Nested placeholders
 
 Nested placeholders (for example, `${1:$2}`) are not enabled in LuaSnip by default.
