@@ -8,9 +8,9 @@ are not covered.
 
 ## UltiSnips features that are currently not supported
 
-- Evaluation using backticks (``) ([DOC/LOADERS](https://github.com/L3MON4D3/LuaSnip/blob/master/DOC.md#snipmate))
+- Evaluation using backticks ([DOC/snipmate](https://github.com/L3MON4D3/LuaSnip/blob/master/DOC.md#snipmate))
 
-(Note that this list may not be complete.)
+(Note that this list may be incomplete.)
 
 
 ## Install
@@ -33,6 +33,26 @@ require("luasnip.loaders.from_snipmate").lazy_load( paths = { "./my-snippets" } 
 Here `./` specifies a path relative to `$MYVIMRC`.
 See [DOC/LOADERS](https://github.com/L3MON4D3/LuaSnip/blob/master/DOC.md#loaders) for more information.
 
+
+## Snippets
+
+The snippet format is similar to the snipmate format. For UltiSnip snippets, you will need to remove `endsnippet` and indent the whole snippet by one level (using tab characters rather than space).
+
+LuaSnip currently does not support `options` after the trigger word and description.
+
+For snippets with visual placeholders, you want to replace `${VISUAL}` with `$TM_SELECTED_TEXT`.
+
+The `priority` (snippets with higher priority take precedence) and `extends` keywords are supported:
+```snippets
+priority 100
+extends ft1, ft2
+
+# this is a comment
+snippet c c-snippet
+	c!
+```
+
+See [DOC/snipmate](https://github.com/L3MON4D3/LuaSnip/blob/master/DOC.md#snipmate) for more information about the snippet format.
 
 ## Keymaps
 
