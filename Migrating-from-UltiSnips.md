@@ -60,3 +60,26 @@ Again, refer to the [README](https://github.com/L3MON4D3/LuaSnip#keymaps).
 The last two keymaps in the example (for `<C-E>`) are not necessary for a basic UltiSnips-like setup.
 
 For a "supertab"-like setup with `nvim-cmp`, see [`nvim-cmp`'s wiki](https://github.com/hrsh7th/nvim-cmp/wiki/Example-mappings#luasnip) (click on "Show config" under **luasnip**).
+
+
+## Nested placeholders
+
+Nested placeholders (for example, `${1:$2}`) are not enabled in LuaSnip by default.
+To make nested placeholders work, see the [Nice Configs](https://github.com/L3MON4D3/LuaSnip/wiki/Nice-Configs#imitate-vscodes-behaviour-for-nested-placeholders) wiki page.
+
+
+## Update placeholders
+
+Repeated placeholders (for example, the second `$1`$ in `<$1>this example</$1>`) are not updated until you jump to the next placeholder.
+To update placeholders while typing in insert mode, add
+```lua
+update_events = 'TextChanged,TextChangedI'
+```
+
+to `require("luasnip").setup()` ([DOC/Config-Reference](https://github.com/L3MON4D3/LuaSnip/blob/master/DOC.md#config-reference)).
+
+
+## Cancel snippet when leaving insert mode
+
+LuaSnip allows one to jump through previous unfinished snippets even after leaving insert mode.
+If you find this behavior confusing you can disable it, see [#656](https://github.com/L3MON4D3/LuaSnip/issues/656) and in particular [#656 (comment)](https://github.com/L3MON4D3/LuaSnip/issues/656#issuecomment-1313310146).
