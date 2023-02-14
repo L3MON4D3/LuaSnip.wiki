@@ -10,6 +10,8 @@ are not covered.
 
 - Evaluation using backticks (``) ([DOC/LOADERS](https://github.com/L3MON4D3/LuaSnip/blob/master/DOC.md#snipmate))
 
+(Note that this list may not be complete.)
+
 
 ## Install
 
@@ -30,3 +32,11 @@ require("luasnip.loaders.from_snipmate").lazy_load( paths = { "./my-snippets" } 
 
 Here `./` specifies a path relative to `$MYVIMRC`.
 See [DOC/LOADERS](https://github.com/L3MON4D3/LuaSnip/blob/master/DOC.md#loaders) for more information.
+
+
+## Keymaps
+
+Again, refer to the [README](https://github.com/L3MON4D3/LuaSnip#keymaps).
+The last two keymaps in the example (for `<C-E>`) are not necessary for a basic UltiSnips-like setup.
+
+For a "supertab"-like setup with `nvim-cmp`, see [`nvim-cmp`'s wiki](https://github.com/hrsh7th/nvim-cmp/wiki/Example-mappings#luasnip) (click on "Show config" under **luasnip**).
