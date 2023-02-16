@@ -75,7 +75,7 @@ To make nested placeholders work, see the [Nice Configs](https://github.com/L3MO
 
 ## Update placeholders
 
-Repeated placeholders (for example, the second `$1`$ in `<$1>this example</$1>`) are not updated until you jump to the next placeholder.
+Repeated placeholders (for example, the second `$1` in `<$1>this example</$1>`) are not updated until you jump to the next placeholder.
 To update placeholders while typing in insert mode, add
 ```lua
 update_events = 'TextChanged,TextChangedI'
