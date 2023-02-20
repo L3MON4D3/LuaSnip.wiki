@@ -1007,3 +1007,236 @@ And here are two of my snippets that use this function.
     ),
 
 ```
+
+## Dotnet C# & F# - XML Code Comment
+
+Dotnet supports using a triple `///` comment to create a enhanced comment that uses XML formatting.
+
+This snippet helps to start the comment and sets neovims built in comment settings to make it easier to
+continue the comment on the next line.
+Without these callbacks, pressing enter at the end of the line does not continue the `///` on the next
+line (at least for my neovim config where I have formatoptions set differently).
+
+```lua
+    s(
+        {
+            trig = '///',
+            descr = 'XML comment summary',
+        },
+        fmt(
+            [[
+    /// <summary>
+    /// {}
+    /// </summary>{}
+    ]]       ,
+            {
+                i(1),
+                i(2),
+            }
+        ),
+        {
+            callbacks = {
+                [-1] = {
+                    -- Set vim comment mode to help continue writing the XML comment
+                    -- Pressing the trigger of '///' again would trigger the snippet again
+                    [events.enter] = function()
+                        vim.cmd('set formatoptions+=cro')
+                    end,
+                },
+
+                [2] = {
+                    -- Disable the vim settings after leaving the snippet
+                    [events.leave] = function()
+                        vim.cmd('set formatoptions-=cro')
+                    end,
+                },
+            },
+        }
+    ),
+```
+
+One important trick is to not jump to the second node of this snippet until you're all
+done with adding any other XML comments. When you do jump to the end of this snippet it'll disable
+the comment new line continuation neovim settings. WOW, luasnip is so powerful!
+
+Here is the full list of available options you can use inside the XML comment.
+
+```lua
+    s(
+        'XML XML',
+        fmt([[{}]], {
+            c(1, {
+                sn(
+                    nil,
+                    fmt(
+                        [[
+                   <summary>{}</summary>
+                   ]]    ,
+                        {
+                            i(1, 'Test test test'),
+                        }
+                    )
+                ),
+
+                sn(
+                    nil,
+                    fmt(
+                        [[
+                 <remarks>{}</remarks>
+                 ]]      ,
+                        {
+                            i(1, 'Specifies that text contains supplementary information about the program element'),
+                        }
+                    )
+                ),
+
+                sn(
+                    nil,
+                    fmt(
+                        [[
+                <param name="{}">{}</param>
+                ]]       ,
+                        {
+                            i(1),
+                            i(2, 'Specifies the name and description for a function or method parameter'),
+                        }
+                    )
+                ),
+
+                sn(
+                    nil,
+                    fmt(
+                        [[
+                <typeparam name="{}">{}</typeparam>
+                ]]       ,
+                        {
+                            i(1),
+                            i(2, 'Specifies the name and description for a type parameter'),
+                        }
+                    )
+                ),
+
+                sn(
+                    nil,
+                    fmt(
+                        [[
+                <returns>{}</returns>
+                ]]       ,
+                        {
+                            i(1, 'Describe the return value of a function or method'),
+                        }
+                    )
+                ),
+
+                sn(
+                    nil,
+                    fmt(
+                        [[
+                <exception cref="{}">{}</exception>
+                ]]       ,
+                        {
+                            i(1, 'Exception type'),
+                            i(
+                                2,
+                                'Specifies the type of exception that can be generated and the circumstances under which it is thrown'
+                            ),
+                        }
+                    )
+                ),
+
+                sn(
+                    nil,
+                    fmt(
+                        [[
+                <seealso cref="{}"/>
+                ]]       ,
+                        {
+                            i(
+                                1,
+                                'Specifies the type of exception that can be generated and the circumstances under which it is thrown'
+                            ),
+                        }
+                    )
+                ),
+
+                sn(
+                    nil,
+                    fmt(
+                        [[
+                <para>{}</para>
+                ]]       ,
+                        {
+                            i(1, 'Specifies a paragraph of text. This is used to separate text inside the remarks tag'),
+                        }
+                    )
+                ),
+
+                sn(
+                    nil,
+                    fmt(
+                        [[
+                <code>{}</code>
+                ]]       ,
+                        {
+                            i(
+                                1,
+                                'Specifies that text is multiple lines of code. This tag can be used by generators to display text in a font that is appropriate for code'
+                            ),
+                        }
+                    )
+                ),
+
+                sn(
+                    nil,
+                    fmt(
+                        [[
+                <paramref name="{}"/>
+                ]]       ,
+                        {
+                            i(1, 'Specifies a reference to a parameter in the same documentation comment'),
+                        }
+                    )
+                ),
+
+                sn(
+                    nil,
+                    fmt(
+                        [[
+                <typeparamref name="{}"/>
+                ]]       ,
+                        {
+                            i(1, 'Specifies a reference to a type parameter in the same documentation comment'),
+                        }
+                    )
+                ),
+
+                sn(
+                    nil,
+                    fmt(
+                        [[
+                <c>{}</c>
+                ]]       ,
+                        {
+                            i(1, 'Specifies a reference to a type parameter in the same documentation comment'),
+                        }
+                    )
+                ),
+
+                sn(
+                    nil,
+                    fmt(
+                        [[
+                <see cref="{}">{}</see>
+                ]]       ,
+                        {
+                            i(1, 'reference'),
+                            i(2, 'Specifies a reference to a type parameter in the same documentation comment'),
+                        }
+                    )
+                ),
+
+                --
+            }),
+        })
+    ),
+```
