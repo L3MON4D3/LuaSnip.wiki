@@ -1240,3 +1240,45 @@ Here is the full list of available options you can use inside the XML comment.
         })
     ),
 ```
+
+## All - Loops with automatic variable names
+
+You might iterate over an item in a for loop that has a plural name like "cookies" or "houses." This snippet can convert those words to their singular form ("cookie" or "house"). It also has fallbacks in case that doesn't work.
+
+```lua
+---Attempts to (in decreasing order of presedence):
+-- - Convert a plural noun into a singular noun
+-- - Return the first letter of the word
+-- - Return "item" as a fallback
+local function singular(input)
+  local plural_word = input[1][1]
+  local last_word = string.match(plural_word, '[_%w]*$')
+
+  -- initialize with fallback
+  local singular_word = 'item'
+
+  if string.match(last_word, '.s$') then
+    -- assume the given input is plural if it ends in s. This isn't always
+    -- perfect, but it's pretty good
+    singular_word = string.gsub(last_word, 's$', '', 1)
+
+  elseif string.match(last_word, '^_?%w.+') then
+    -- include an underscore in the match so that inputs like '_name' will
+    -- become '_n' and not just '_'
+    singular_word = string.match(last_word, '^_?.')
+  end
+
+  return s('{}', i(1, singular_word))
+end
+```
+
+This should work for most languages, but here's an example implementatoin for JavaScript:
+```lua
+return {
+  fmt(
+    'for (let {} = 0; {} < {}.length; {}++) {{\n  const {} = {}[{}]\n  {}\n}}',
+    { i(1, 'i'), rep(1), i(2, 'arr'), rep(1), d(3, singular, { 2 }), rep(2), rep(1), i(4) }
+  )
+}
+```
+https://user-images.githubusercontent.com/36552610/224456512-c8f5912e-431e-4bbf-9411-69c3059e680e.mov
