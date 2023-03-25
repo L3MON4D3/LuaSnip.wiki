@@ -317,6 +317,45 @@ s(
 ```
 ![labels](https://user-images.githubusercontent.com/82856360/216792775-b9ac7b6f-59a6-44ce-8e2a-de8ab556c72d.gif)
 
+### Smart Postfix Snippets
+For commands like `\bar{}`, `\hat{}`, a postfix snippet may be useful. e.g. `xbar` turns into `\bar{x}` and so on. But postfix captures are not always the best for certain phrases, such as those with spaces or special characters. But with this dynamic postfix snippet, you can turn that around and even incorporate visual mode.
+
+The idea is:
+- If we have a postfix snippet capture, then we go about and surround the capture with the surrounding command. e.g. `xbar` turns into `\bar{x}` and our cursor is outside of the command.
+- If we have something that's hard to capture, we have two methods to go about this: either 1. visual mode - so then the trigger will surround the capture with the option to insert more text, e.g. if we have `#$%^&*` saved as visual, then we get `\bar{(#$%^&|insert)}`, or 2. regular insert node if we have no visual capture, so `bar` gives us `\bar{<>}`, where `<>` denotes an insert node. In both methods, the cursor stays inside the command for you to edit freely.
+
+Here's the implementation, a sample snippet, and a demo:
+```lua
+-- dynamic node
+-- generally, postfix comes in the form PRE-CAPTURE-POST, so in this case, arg1 is the "pre" text, arg2 the "post" text
+local dynamic_postfix = function(_, parent, _, user_arg1, user_arg2) 
+    local capture = parent.snippet.env.POSTFIX_MATCH
+    if #capture > 0 then
+        return sn(nil, fmta([[
+        <><><><>
+        ]],
+        {t(user_arg1), t(capture), t(user_arg2), i(0)}))
+    else
+        local visual_placeholder = ""
+        if #parent.snippet.env.SELECT_RAW > 0 then
+            visual_placeholder = parent.snippet.env.SELECT_RAW
+        end
+        return sn(nil, fmta([[
+        <><><><>
+        ]],
+        {t(user_arg1), i(1, visual_placeholder), t(user_arg2), i(0)}))
+    end
+end
+
+postfix({ trig="vec", snippetType = "autosnippet"},
+    {d(1, dynamic_postfix, {}, { user_args = {"\\vec{", "}"} })},
+    { condition = tex.in_math, show_condition = tex.in_math }
+    ),
+```
+
+![dynamic-postfix](https://user-images.githubusercontent.com/82856360/227691655-ba7260c6-8007-43fc-97c0-5976007271c8.gif)
+
+
 
 ## All - Pairs
 ```lua
