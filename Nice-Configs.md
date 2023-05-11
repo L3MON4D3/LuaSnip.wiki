@@ -118,3 +118,42 @@ cmp.setup({
   }
 }
 ```
+
+## "Super-Tab"-like setup for Change Choice and External Update Dynamic Node
+Similar to the above, but this is for setting the same keymap for changing choice if there's an active choicenode or using external update dynamic node. Since there are a lot of keymaps already, it might be nice to overload them and use the same keymap for mutually exclusive events. Set it up as follows:
+
+```lua
+-- feel free to change the keys to new ones, those are just my current mappings
+vim.keymap.set("i", "<C-f>", function ()
+    if ls.choice_active() then
+        return ls.change_choice(1)
+    else
+        return _G.dynamic_node_external_update(1) -- feel free to update to any index i
+    end
+end, { noremap = true })
+vim.keymap.set("s", "<C-f>", function ()
+    if ls.choice_active() then
+        return ls.change_choice(1)
+    else
+        return _G.dynamic_node_external_update(1)
+    end
+end, { noremap = true })
+vim.keymap.set("i", "<C-d>", function ()
+    if ls.choice_active() then
+        return ls.change_choice(-1)
+    else
+        return _G.dynamic_node_external_update(2)
+    end
+end, { noremap = true })
+vim.keymap.set("s", "<C-d>", function ()
+    if ls.choice_active() then
+        return ls.change_choice(-1)
+    else
+        return _G.dynamic_node_external_update(2)
+    end
+end, { noremap = true })
+```
+
+Also see:
+- [this discussion](https://github.com/L3MON4D3/LuaSnip/discussions/885) for more context
+- [this wiki page](https://github.com/L3MON4D3/LuaSnip/wiki/Misc#dynamicnode-with-user-input) for more information on external update dynamic node
