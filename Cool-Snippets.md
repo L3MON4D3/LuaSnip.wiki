@@ -356,7 +356,6 @@ postfix({ trig="vec", snippetType = "autosnippet"},
 ![dynamic-postfix](https://user-images.githubusercontent.com/82856360/227691655-ba7260c6-8007-43fc-97c0-5976007271c8.gif)
 
 
-
 ## All - Pairs
 ```lua
 local function char_count_same(c1, c2)
@@ -563,7 +562,9 @@ rust = {
 
 ```
 
-## Python - function definition with dynamic virtual text
+## Python
+
+### Function definition with dynamic virtual text
 The following snippet expands to a function definition in Python and has `choiceNode`s for if a return declaration should be used and what doc-string to use:
 * None.
 * Single line.
@@ -675,7 +676,7 @@ ls.add_snippets("python", {
 ![luasnip_choicenode](https://user-images.githubusercontent.com/23341710/153564260-da5b932f-f5cd-41b0-bec9-046d06787a80.gif)
 
 
-## Python - init function with dynamic initializer list
+### init function with dynamic initializer list
 This is just the solution I decided to use. With help of @L3MON4D3 we developed multiple solutions see [this issue](https://github.com/L3MON4D3/LuaSnip/issues/328#issuecomment-1064039287) including one using a similar functionality like the latex tabular macro (see [dynamicnode with user input](https://github.com/L3MON4D3/LuaSnip/wiki/Misc#dynamicnode-with-user-input)).
 
 ```lua
@@ -741,6 +742,52 @@ s("pyinit", fmt(
 (Note about the keys: tab is my jump-key, ctrl+j/k is my change_choice-key)
 
 (Being in a choice node is indicated by a blue dot, insert nodes by a white dot at the end of the line)
+
+### Match Case with Regex/External Updates
+Two of the most useful dynamic node technique, regex capture groups and external update dynamic node, join forces. Having regex capture gives you a great way to start off your snippet, but if you need to make changes on the fly, then external updates will allow you to make quick fixes like adding/removing a case in a match case statement with a simple keystroke and nothing more.
+
+```lua
+-- dynamic node generator
+local generate_matchcase_dynamic = function(args, snip)
+    if not snip.num_cases then
+        snip.num_cases = tonumber(snip.captures[1]) or 1
+    end
+    local nodes = {}
+    local ins_idx = 1
+    for j = 1, snip.num_cases do
+        vim.list_extend(nodes, fmta([[
+        case <>:
+            <>
+        ]], {r(ins_idx, "var" .. j, i(1)), r(ins_idx+1, "next" .. j, i(0))}))
+        table.insert(nodes, t({"", ""}))
+        ins_idx = ins_idx + 2
+    end
+    table.remove(nodes, #nodes) -- removes the extra line break
+    return isn(nil, nodes, "\t")
+end
+
+-- snippet 
+s({ trig='mc(%d*)', name='match case', dscr='match n cases', regTrig = true, hidden = true},
+    fmta([[
+    match <>:
+        <>
+        <>
+    ]],
+    { i(1), d(2, generate_matchcase_dynamic, {}, {
+	user_args = {
+		function(snip) snip.num_cases = snip.num_cases + 1 end,
+		function(snip) snip.num_cases = math.max(snip.num_cases - 1, 1) end -- don't drop below 1 case, probably can be modified but it seems reasonable to me :shrug:
+	}
+    }),
+    c(3, {t(""), isn(nil, fmta([[
+    case _:
+        <>
+    ]], {i(1, "pass")}), "\t")})}
+    )),
+```
+
+![dynamic-matchcase](https://github.com/L3MON4D3/LuaSnip/assets/82856360/8f2f6928-5b10-4be4-923a-bf2b2b894764)
+
 
 ## All - [`todo-comments.nvim`](https://github.com/folke/todo-comments.nvim) snippets
 
