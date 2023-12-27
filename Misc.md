@@ -219,13 +219,14 @@ function dynamic_node_external_update(func_indx)
 	-- to identify current node in new snippet, if it is available.
 	external_update_id = external_update_id + 1
 	current_node.external_update_id = external_update_id
+	local current_node_key = current_node.key
 
 	-- store which mode we're in to restore later.
 	local insert_pre_call = vim.fn.mode() == "i"
 	-- is byte-indexed! Doesn't matter here, but important to be aware of.
-	local cursor_pos_pre_relative = util.pos_sub(
+	local cursor_pos_end_relative = util.pos_sub(
 		util.get_cursor_0ind(),
-		current_node.mark:pos_begin_raw()
+		current_node.mark:get_endpoint(1)
 	)
 
 	-- leave current generated snippet.
@@ -248,9 +249,12 @@ function dynamic_node_external_update(func_indx)
 	-- everything below here isn't strictly necessary, but it's pretty nice to have.
 
 
-	-- try to find the node we marked earlier.
+    -- try to find the node we marked earlier, or a node with the same key.
+    -- Both are getting equal priority here, it might make sense to give "exact
+    -- same node" higher priority by doing two searches (but that would require
+    -- two searches :( )
 	local target_node = dynamic_node:find_node(function(test_node)
-		return test_node.external_update_id == external_update_id
+		return (test_node.external_update_id == external_update_id) or (current_node_key ~= nil and test_node.key == current_node_key)
 	end)
 
 	if target_node then
@@ -260,10 +264,25 @@ function dynamic_node_external_update(func_indx)
 		node_util.enter_nodes_between(dynamic_node, target_node)
 
 		if insert_pre_call then
+			-- restore cursor-position if the node, or a corresponding node,
+			-- could be found.
+			-- It is restored relative to the end of the node (as opposed to the
+			-- beginning). This does not matter if the text in the node is
+			-- unchanged, but if the length changed, we may move the cursor
+			-- relative to its immediate neighboring characters.
+			-- I assume that it is more likely that the text before the cursor
+			-- got longer (since it is very likely that the cursor is just at
+			-- the end of the node), and thus restoring relative to the
+			-- beginning would shift the cursor back.
+			-- 
+			-- However, restoring to any fixed endpoint is likely to not be
+			-- perfect, an interesting enhancement would be to compare the new
+			-- and old text/[neighborhood of the cursor], and find its new position
+			-- based on that.
 			util.set_cursor_0ind(
 				util.pos_add(
-					target_node.mark:pos_begin_raw(),
-					cursor_pos_pre_relative
+					target_node.mark:get_endpoint(1),
+					cursor_pos_end_relative
 				)
 			)
 		else
