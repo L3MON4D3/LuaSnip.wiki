@@ -468,15 +468,13 @@ end
 
 -- Specific environment checks
 M.in_text = function() return in_env("text") and not M.math_mode() end
-M.in_math = function() return in_env("formula") end
+M.in_math_range = function() return in_env("formula") end
 M.in_tikz = function() return in_env("tikzpicture") end
 M.in_bullets = function() return in_env("itemize") or in_env("enumerate") end
 M.in_MPcode = function() return in_env("MPcode") end
-M.math_mode = function() return M.is_mathzone() or M.in_math() end
+M.math_mode = function() return M.is_mathzone() or M.in_math_range() end
 
 return M
-
-
 ```
 
 Next, test it with:
