@@ -377,13 +377,26 @@ local M = {}
 -- Get the current line number and column
 local function get_cursor_pos()
     local cursor = vim.api.nvim_win_get_cursor(0)
-    -- vim API returns 0-based column, so we need to add 1
+    -- vim API returns 0-based column, so we need to add 1 to column
     return cursor[1], cursor[2] + 1
+end
+
+-- Get the range of visible rows
+local function get_visible_rows(current_row)
+    -- Get the height of the current window
+    local win_height = vim.api.nvim_win_get_height(0)
+
+    -- Calculate the first and last visible rows
+    local first_visible_row = math.max(1, current_row - math.floor(win_height / 2))
+    local last_visible_row = math.min(vim.api.nvim_buf_line_count(0), current_row + math.ceil(win_height / 2))
+
+    return first_visible_row, last_visible_row
 end
 
 -- Search for start and end patterns around the cursor
 local function search_pair(env_name, current_row)
-    local buffer_line_count = vim.api.nvim_buf_line_count(0)
+    -- Get the first and last visible rows
+    local first_visible_row, last_visible_row = get_visible_rows(current_row)
 
     -- Define regular expressions for start and end patterns
     local start_pattern = "\\start" .. env_name
@@ -391,8 +404,8 @@ local function search_pair(env_name, current_row)
 
     local start_pos, end_pos = nil, nil
 
-    -- Search upwards for the start pattern
-    for line_num = current_row, 1, -1 do
+    -- Search upwards for the start pattern in the visible range
+    for line_num = current_row, first_visible_row, -1 do
         local line = vim.api.nvim_buf_get_lines(0, line_num - 1, line_num, false)[1]
         if line:find(start_pattern) then
             start_pos = line_num
@@ -400,12 +413,34 @@ local function search_pair(env_name, current_row)
         end
     end
 
-    -- Search downwards for the end pattern
-    for line_num = current_row, buffer_line_count do
+    -- If the start pattern not found in the visible range, then search further up
+    if not start_pos then
+        for line_num = current_row, 1, -1 do
+            local line = vim.api.nvim_buf_get_lines(0, line_num - 1, line_num, false)[1]
+            if line:find(start_pattern) then
+                start_pos = line_num
+                break
+            end
+        end
+    end
+
+    -- Search downwards for the end pattern in the visible range
+    for line_num = current_row, last_visible_row do
         local line = vim.api.nvim_buf_get_lines(0, line_num - 1, line_num, false)[1]
         if line:find(end_pattern) then
             end_pos = line_num
             break
+        end
+    end
+
+    -- If the end pattern not found, then search further down
+    if not end_pos then
+        for line_num = current_row, vim.api.nvim_buf_line_count(0) do
+            local line = vim.api.nvim_buf_get_lines(0, line_num - 1, line_num, false)[1]
+            if line:find(end_pattern) then
+                end_pos = line_num
+                break
+            end
         end
     end
 
