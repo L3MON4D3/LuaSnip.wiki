@@ -452,12 +452,11 @@ local function in_env(env_name)
 end
 
 -- Function to identify math zones in a line
--- `\[...\]` and `\(...\) have not tested, you might need to change to `"\\\\%[.+\\\\%]`
 local function find_math_zones(line)
     local math_patterns = {
         "%$%$.+%$%$", -- $$...$$
-        "\\%[.+\\%]", -- \[...\]
-        "\\%(.+\\%)", -- \( ... \)
+        "\\\\%[.+\\\\%]", -- \[...\]
+        "\\\\%(.+\\\\%)", -- \( ... \)
         "%$[^$]+%$", -- inline math $...$
     }
     local math_zones = {}
