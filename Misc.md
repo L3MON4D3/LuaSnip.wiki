@@ -368,7 +368,7 @@ And here's the result:
 ![output](https://user-images.githubusercontent.com/41961280/145810589-f68259a1-a1a6-4e39-87ab-4ab4d7112cc5.gif)
 
 ## Conditional expansion for non-VimTeX users.
-If you aren't using LaTeX or want to be independent from the `in_mathzone()` function of VimTeX, then you might find the below suggestion helpful. You can also hook it to your snippets for `markdown` as well, not just for `.tex`.  
+If you aren't using VimTeX or want to be independent from its `in_mathzone()` function, then you might find the below suggestion helpful. You can also hook it to your snippets for `markdown` as well, not just for `.tex`.  
 
 ```lua
 -- This module contains functions to check if the cursor is in a particular environment
