@@ -398,50 +398,43 @@ local function search_pair(env_name, current_row)
     -- Get the first and last visible rows
     local first_visible_row, last_visible_row = get_visible_rows(current_row)
 
-    -- Define regular expressions for start and end patterns
-    local start_pattern = "\\start" .. env_name
-    local end_pattern = "\\stop" .. env_name
+    -- Define the start and end patterns
+    local start_patterns = {
+        "\\begin{" .. env_name .. "}",
+        "\\start" .. env_name
+    }
+    local end_patterns = {
+        "\\end{" .. env_name .. "}",
+        "\\stop" .. env_name
+    }
 
     local start_pos, end_pos = nil, nil
 
-    -- Search upwards for the start pattern in the visible range
-    for line_num = current_row, first_visible_row, -1 do
-        local line = vim.api.nvim_buf_get_lines(0, line_num - 1, line_num, false)[1]
-        if line:find(start_pattern) then
-            start_pos = line_num
-            break
-        end
-    end
-
-    -- If the start pattern not found in the visible range, then search further up
-    if not start_pos then
-        for line_num = current_row, 1, -1 do
+    -- Function to search a list of patterns in a specified range and direction
+    local function search_patterns(patterns, from, to, step)
+        for line_num = from, to, step do
             local line = vim.api.nvim_buf_get_lines(0, line_num - 1, line_num, false)[1]
-            if line:find(start_pattern) then
-                start_pos = line_num
-                break
+            for _, pattern in ipairs(patterns) do
+                if line:find(pattern) then
+                    return line_num
+                end
             end
         end
+        return nil
+    end
+
+    -- Search upwards for the start pattern in the visible range
+    start_pos = search_patterns(start_patterns, current_row, first_visible_row, -1)
+    -- If the start pattern not found in the visible range, then search further up
+    if not start_pos then
+        start_pos = search_patterns(start_patterns, current_row, 1, -1)
     end
 
     -- Search downwards for the end pattern in the visible range
-    for line_num = current_row, last_visible_row do
-        local line = vim.api.nvim_buf_get_lines(0, line_num - 1, line_num, false)[1]
-        if line:find(end_pattern) then
-            end_pos = line_num
-            break
-        end
-    end
-
+    end_pos = search_patterns(end_patterns, current_row, last_visible_row, 1)
     -- If the end pattern not found, then search further down
     if not end_pos then
-        for line_num = current_row, vim.api.nvim_buf_line_count(0) do
-            local line = vim.api.nvim_buf_get_lines(0, line_num - 1, line_num, false)[1]
-            if line:find(end_pattern) then
-                end_pos = line_num
-                break
-            end
-        end
+        end_pos = search_patterns(end_patterns, current_row, vim.api.nvim_buf_line_count(0), 1)
     end
 
     return start_pos, end_pos
@@ -509,7 +502,41 @@ M.in_bullets = function() return in_env("itemize") or in_env("enumerate") end
 M.in_MPcode = function() return in_env("MPcode") end
 M.math_mode = function() return M.is_mathzone() or M.in_math_range() end
 
+-- Function to apply settings to math zones
+local function apply_math_zone_settings()
+    local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    for i, line in ipairs(lines) do
+        local math_zones = find_math_zones(line)
+        for _, zone in ipairs(math_zones) do
+            -- Apply specific settings or behaviors to the identified math zones
+            vim.api.nvim_buf_add_highlight(0, -1, 'MathZone', i - 1, zone.start - 1, zone.stop)
+        end
+    end
+end
+
+-- Command to apply math zone settings
+vim.api.nvim_create_user_command('ApplyMathZoneSettings', apply_math_zone_settings, {})
+
+-- Highlight math zones with bright red
+vim.cmd [[highlight MathZone guifg=#ff0000 gui=bold]]
+
+-- Autocmd to apply math zone settings
+vim.api.nvim_create_autocmd({"BufReadPost", "BufWritePost"}, {
+    pattern = "*.tex",
+    command = "ApplyMathZoneSettings"
+})
+
+-- Command to check if the cursor is in a math zone
+-- vim.api.nvim_create_user_command('CheckCursorMathZone', function()
+--     if M.is_mathzone() then
+--         print("Cursor is in a math zone")
+--     else
+--         print("Cursor is NOT in a math zone")
+--     end
+-- end, {})
+
 return M
+
 ```
 
 Next, test it with:
@@ -526,3 +553,17 @@ Next, test it with:
     { condition = tex.math_mode }),
 
 ```
+And in the following
+
+```tex
+   \begin{document} or \starttext
+
+   \startformula or \begin{formula}
+      {1}
+   \stopformula or \end{formula}
+
+   {2}
+   ${3}$ {4} ${5}$
+   \end{document} or \stoptext
+```
+the trigger `//` should be expanded to `\frac{}{} ` at {1}, {3} and {5} but not at {2} or {4}.
