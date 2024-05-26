@@ -503,7 +503,7 @@ M.in_MPcode = function() return in_env("MPcode") end
 M.math_mode = function() return M.is_mathzone() or M.in_math_range() end
 
 -- Function to apply settings to math zones
--- Similar settings can be done for math ranges as well, but perhaps it might cause some distractions. 
+-- Similar settings can be done for math ranges as well, but perhaps they might cause some distractions. 
 local function apply_math_zone_settings()
     local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
     for i, line in ipairs(lines) do
