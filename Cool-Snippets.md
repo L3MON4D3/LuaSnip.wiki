@@ -418,6 +418,17 @@ local function not_doubled(c)
     end
 end
 
+return {
+    s({trig = "\"", snippetType = "autosnippet", wordTrig = false, condition = not_doubled('\"')}, fmta([["<>"<>]], {i(1), i(0)})),
+    s({trig = "\'", snippetType = "autosnippet", wordTrig = false, condition = not_doubled("\'")}, fmta([['<>'<>]], {i(1), i(0)})),
+    s({trig = "[", snippetType = "autosnippet", wordTrig = false, condition = not_doubled('[')}, fmta("[<>]<>", {i(1), i(0)})),
+    s({trig = "(", snippetType = "autosnippet", wordTrig = false, condition = not_doubled('(')}, fmta("(<>)<>", {i(1), i(0)})),
+    s({trig = "{", snippetType = "autosnippet", wordTrig = false, condition = not_doubled('{')}, fmta("{<>}<>", {i(1), i(0)})),
+    s({trig = "<", snippetType = "autosnippet", wordTrig = false, condition = not_doubled('<')}, fmt("<{}>{}", {i(1), i(0)})),
+}
+```
+This approach only checks whether to place the pair when inserting the bracket. So if you are expanding a snippet that puts your cursor before `(`, it avoids turning that into `((`. It also doesn't complete the pair if the next character is `"` or `'` (which you can modify in `forbidden_chars`.
+
 ## All - Insert space when the next character after snippet is a letter
 ```lua
   s("mk", {
