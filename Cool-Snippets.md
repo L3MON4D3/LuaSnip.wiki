@@ -407,28 +407,6 @@ pair("`", "`", neg, even_count),
 These snippets make use of the expand-condition to only trigger if a closing end of the pair is missing (lots of false positives and negatives, eg. if the closing part from a paren higher up in the text is on the current line, but it works more oft than not).  
 Another nice thing is using a function to create similar snippets.
 
-```lua
-local function not_doubled(c)
-    local forbidden_chars = {c, '"', "'"}
-    return function ()
-        local line = vim.api.nvim_get_current_line()
-        local col = vim.fn.col('.')
-        local next_char = line:sub(col,col)
-        return not vim.tbl_contains(forbidden_chars, next_char)
-    end
-end
-
-return {
-    s({trig = "\"", snippetType = "autosnippet", wordTrig = false, condition = not_doubled('\"')}, fmta([["<>"<>]], {i(1), i(0)})),
-    s({trig = "\'", snippetType = "autosnippet", wordTrig = false, condition = not_doubled("\'")}, fmta([['<>'<>]], {i(1), i(0)})),
-    s({trig = "[", snippetType = "autosnippet", wordTrig = false, condition = not_doubled('[')}, fmta("[<>]<>", {i(1), i(0)})),
-    s({trig = "(", snippetType = "autosnippet", wordTrig = false, condition = not_doubled('(')}, fmta("(<>)<>", {i(1), i(0)})),
-    s({trig = "{", snippetType = "autosnippet", wordTrig = false, condition = not_doubled('{')}, fmta("{<>}<>", {i(1), i(0)})),
-    s({trig = "<", snippetType = "autosnippet", wordTrig = false, condition = not_doubled('<')}, fmt("<{}>{}", {i(1), i(0)})),
-}
-```
-This approach only checks whether to place the pair when inserting the bracket. So if you are expanding a snippet that puts your cursor before `(`, it avoids turning that into `((`. It also doesn't complete the pair if the next character is `"` or `'` (which you can modify in `forbidden_chars`.
-
 ## All - Insert space when the next character after snippet is a letter
 ```lua
   s("mk", {
