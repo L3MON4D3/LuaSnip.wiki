@@ -101,6 +101,22 @@ local function tikz()
 end
 ```
 
+You can even make snippets that only expand in certain commands and syntax groups with VimTeX. Note this is a bit tricky as you may have to play around and evaluate the syntax group you want to target. Some helpful links as well:
+- [VimTeX Documentation on syntax group reference](https://github.com/lervag/vimtex/blob/master/doc/vimtex.txt#L5104)
+- [VimTeX source on syntax groups](https://github.com/lervag/vimtex/tree/master/autoload/vimtex/syntax)
+
+General function code and example:
+```lua
+local function cmd(name)
+	return vim.fn["vimtex#syntax#in"](name) == 1
+end
+
+-- this will only expand \SI{}{<here>} in the \SI command
+function M.in_siunitx()
+    return cmd("texSIArgUnit")
+end
+```
+
 Moreover, using the following condition,
 the snippet will only be expanded in `beamer` documents.
 
