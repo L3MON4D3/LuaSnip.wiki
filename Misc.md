@@ -374,167 +374,263 @@ If you aren't using VimTeX or want to be independent from its `in_mathzone()` fu
 -- This module contains functions to check if the cursor is in a particular environment
 local M = {}
 
+------------------------------------------------------------------------------
+-- HELPER FUNCTIONS
+------------------------------------------------------------------------------
+
 -- Get the current line number and column
 local function get_cursor_pos()
-    local cursor = vim.api.nvim_win_get_cursor(0)
-    -- vim API returns 0-based column, so we need to add 1 to column
-    return cursor[1], cursor[2] + 1
+	local cursor = vim.api.nvim_win_get_cursor(0)
+	-- vim API returns 0-based column, so we need to add 1 to column
+	return cursor[1], cursor[2] + 1
 end
 
 -- Get the range of visible rows
 local function get_visible_rows(current_row)
-    -- Get the height of the current window
-    local win_height = vim.api.nvim_win_get_height(0)
+	-- Get the height of the current window
+	local win_height = vim.api.nvim_win_get_height(0)
 
-    -- Calculate the first and last visible rows
-    local first_visible_row = math.max(1, current_row - math.floor(win_height / 2))
-    local last_visible_row = math.min(vim.api.nvim_buf_line_count(0), current_row + math.ceil(win_height / 2))
+	-- Calculate the first and last visible rows
+	local first_visible_row = math.max(1, current_row - math.floor(win_height / 2))
+	local last_visible_row = math.min(vim.api.nvim_buf_line_count(0), current_row + math.ceil(win_height / 2))
 
-    return first_visible_row, last_visible_row
+	return first_visible_row, last_visible_row
 end
 
--- Search for start and end patterns around the cursor
-local function search_pair(env_name, current_row)
-    -- Get the first and last visible rows
-    local first_visible_row, last_visible_row = get_visible_rows(current_row)
+------------------------------------------------------------------------------
+-- ENVIRONMENT DETECTION
+------------------------------------------------------------------------------
 
-    -- Define the start and end patterns
-    local start_patterns = {
-        "\\begin{" .. env_name .. "}",
-        "\\start" .. env_name
-    }
-    local end_patterns = {
-        "\\end{" .. env_name .. "}",
-        "\\stop" .. env_name
-    }
+-- Searches up and down to find \startENV or \begin{ENV} and \stopENV or \end{ENV}.
+-- Also handles optional args for ConTeXt: e.g. \startformula[...].
+local function search_nested_env(env_name, current_row)
+	local first_visible_row, last_visible_row = get_visible_rows(current_row)
 
-    local start_pos, end_pos = nil, nil
+	-- Define patterns with optional arguments
+	local start_patterns = {
+		"\\begin{" .. env_name .. "}",
+		"\\start" .. env_name,
+	}
+	local end_patterns = {
+		"\\end{" .. env_name .. "}",
+		"\\stop" .. env_name,
+	}
 
-    -- Function to search a list of patterns in a specified range and direction
-    local function search_patterns(patterns, from, to, step)
-        for line_num = from, to, step do
-            local line = vim.api.nvim_buf_get_lines(0, line_num - 1, line_num, false)[1]
-            for _, pattern in ipairs(patterns) do
-                if line:find(pattern) then
-                    return line_num
-                end
-            end
-        end
-        return nil
-    end
+	-- Function to find all environment markers
+	local function find_all_env_markers(patterns, from_line, to_line, step)
+		local markers = {}
+		for line_num = from_line, to_line, step do
+      -- Handle scenarios for empty lines and invalid lines
+			local text = vim.api.nvim_buf_get_lines(0, line_num - 1, line_num, false)[1] or ""
+			for _, pat in ipairs(patterns) do
+				local start, _ = text:find(pat)
+				if start then
+					-- Determine type based on pattern content
+					local is_start = pat:find("start") or pat:find("begin")
+					table.insert(markers, {
+						line = line_num,
+						type = is_start and "start" or "end",
+					})
+				end
+			end
+		end
+		return markers
+	end
 
-    -- Search upwards for the start pattern in the visible range
-    start_pos = search_patterns(start_patterns, current_row, first_visible_row, -1)
-    -- If the start pattern not found in the visible range, then search further up
-    if not start_pos then
-        start_pos = search_patterns(start_patterns, current_row, 1, -1)
-    end
+	-- Find all start and end markers
+	local start_markers = find_all_env_markers(start_patterns, 1, vim.api.nvim_buf_line_count(0), 1)
+	local end_markers = find_all_env_markers(end_patterns, 1, vim.api.nvim_buf_line_count(0), 1)
 
-    -- Search downwards for the end pattern in the visible range
-    end_pos = search_patterns(end_patterns, current_row, last_visible_row, 1)
-    -- If the end pattern not found, then search further down
-    if not end_pos then
-        end_pos = search_patterns(end_patterns, current_row, vim.api.nvim_buf_line_count(0), 1)
-    end
+	-- Sort markers by line number
+	table.sort(start_markers, function(a, b)
+		return a.line < b.line
+	end)
+	table.sort(end_markers, function(a, b)
+		return a.line < b.line
+	end)
 
-    return start_pos, end_pos
+	-- Determine if cursor is in a nested environment
+	local nested_level = 0
+	local last_env_start = nil
+	local last_env_end = nil
+
+	-- Track environment boundaries
+	for _, start_marker in ipairs(start_markers) do
+		if start_marker.line <= current_row then
+			nested_level = nested_level + 1
+			last_env_start = start_marker.line
+		end
+	end
+
+	for _, end_marker in ipairs(end_markers) do
+		if end_marker.line <= current_row then
+			nested_level = nested_level - 1
+			last_env_end = end_marker.line
+		end
+	end
+
+	-- Additional check to ensure cursor is not just on the boundary lines
+	local is_on_start_line = current_row == last_env_start
+	local is_on_end_line = current_row == last_env_end
+
+	-- Cursor is in math mode if:
+	-- 1. Nested level is positive AND
+	-- 2. Not on the exact start or end line of the environment
+	return nested_level > 0 and not (is_on_start_line or is_on_end_line)
 end
 
--- Check if the cursor is inside a given environment
+-- Function to check if the cursor is in a particular environment
 local function in_env(env_name)
-    local current_row, _ = get_cursor_pos()
-    local start_pos, end_pos = search_pair(env_name, current_row)
-
-    if start_pos and end_pos then
-        return current_row >= start_pos and current_row <= end_pos
-    end
-    return false
+	return search_nested_env(env_name, get_cursor_pos())
 end
+
+-- Function to check if the cursor is inside \text{...}
+local function is_cursor_in_text_command()
+  -- Retrieve the current cursor row and column
+  local current_row, current_col = get_cursor_pos()
+
+  -- Safely retrieve the current line, handling potential empty lines  
+  -- If the line is empty, use an empty string to prevent nil errors
+  local line = vim.api.nvim_buf_get_lines(0, current_row - 1, current_row, false)[1] or ""
+
+  -- Find the start and end positions of the \text{} command 
+  local text_start = line:find("\\text{")
+  local text_end = line:find("}")
+
+  -- Check if the \text{} command exists and the cursor is within its bounds  
+  -- Conditions:  
+  -- 1. text_start must exist (command present)  
+  -- 2. text_end must exist (closing brace present)  
+  -- 3. Current column must be after the start of \text{   
+  -- 4. Current column must be before the closing }  
+  if text_start and text_end and text_start < current_col and current_col < text_end then
+    return true
+  else
+    return false
+  end
+end
+
+------------------------------------------------------------------------------
+-- INLINE MATH DETECTION
+------------------------------------------------------------------------------
 
 -- Function to identify math zones in a line
 local function find_math_zones(line)
-    local math_patterns = {
-        "%$%$.+%$%$", -- $$...$$
-        "\\\\%[.+\\\\%]", -- \[...\]
-        "\\\\%(.+\\\\%)", -- \( ... \)
-        "%$[^$]+%$", -- inline math $...$
-    }
-    local math_zones = {}
-    for _, pattern in ipairs(math_patterns) do
-        local s, e = 1, 1
-        while s do
-            s, e = string.find(line, pattern, e)
-            if s then
-                table.insert(math_zones, {start = s, stop = e})
-                e = e + 1
-            end
-        end
-    end
-    return math_zones -- = { { start = 1, stop = 16 }, { start = 18, stop = 33 }, ... }
+	local math_patterns = {
+		"%$%$.+%$%$", -- $$...$$
+		"\\\\%[.+\\\\%]", -- \[...\]
+		"\\\\%(.+\\\\%)", -- \( ... \)
+		"%$[^$]+%$", -- inline math $...$
+	}
+	local math_zones = {}
+	for _, pattern in ipairs(math_patterns) do
+		local s, e = 1, 1
+		while s do
+			s, e = string.find(line, pattern, e)
+			if s then
+				table.insert(math_zones, { start = s, stop = e })
+				e = e + 1
+			end
+		end
+	end
+	return math_zones -- = { { start = 1, stop = 16 }, { start = 18, stop = 33 }, ... }
 end
+
+------------------------------------------------------------------------------
+-- SHARED API
+------------------------------------------------------------------------------
 
 -- Check if the cursor is inside a math zone
 function M.is_mathzone()
-    -- Get the cursor position
-    local current_row, current_col = get_cursor_pos()
+	-- Get the cursor position
+	local current_row, current_col = get_cursor_pos()
 
-    -- Get the content of the current line
-    local line = vim.api.nvim_buf_get_lines(0, current_row - 1, current_row, false)[1]
+	-- Get the content of the current line
+	-- Handle scenarios for empty lines and invalid lines
+	local line = vim.api.nvim_buf_get_lines(0, current_row - 1, current_row, false)[1] or ""
 
-    -- Find the math zones in the line
-    local math_zones = find_math_zones(line)
+	-- Find the math zones in the line
+	local math_zones = find_math_zones(line)
 
-    for _, zone in ipairs(math_zones) do
-        -- Check if the cursor is inside a math zone
-        if current_col >= zone.start and current_col <= zone.stop then
-            return true
-        end
-    end
+	for _, zone in ipairs(math_zones) do
+		-- Check if the cursor is inside a math zone, excluding the delimiters
+		if current_col > zone.start and current_col < zone.stop then
+			return true
+		end
+	end
 
-    return false
+	return false
 end
 
 -- Specific environment checks
-M.in_text = function() return in_env("text") and not M.math_mode() end
-M.in_math_range = function() return in_env("formula") end
-M.in_tikz = function() return in_env("tikzpicture") end
-M.in_bullets = function() return in_env("itemize") or in_env("enumerate") end
-M.in_MPcode = function() return in_env("MPcode") end
-M.math_mode = function() return M.is_mathzone() or M.in_math_range() end
+M.in_text = function()
+	return in_env("text") and not M.math_mode()
+end
+
+M.in_math_range = function()
+	return in_env("formula")
+		or in_env("subformulas")
+		or in_env("equation")
+		or in_env("align")
+		or in_env("displaymath")
+		or in_env("gather")
+		or in_env("multline")
+end
+
+M.in_tikz = function()
+	return in_env("tikzpicture")
+end
+
+M.in_bullets = function()
+	return in_env("itemize") or in_env("enumerate")
+end
+
+M.in_MPcode = function()
+	return in_env("MPcode")
+end
+
+M.math_mode = function()
+  -- Check if the cursor is inside a text command
+  if is_cursor_in_text_command() then
+    return false
+  end
+	return M.is_mathzone() or M.in_math_range()
+end
 
 -- Function to apply settings to math zones
--- Similar settings can be done for math ranges as well, but perhaps they might cause some distractions. 
 local function apply_math_zone_settings()
-    local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
-    for i, line in ipairs(lines) do
-        local math_zones = find_math_zones(line)
-        for _, zone in ipairs(math_zones) do
-            -- Apply specific settings or behaviours to the identified math zones
-            vim.api.nvim_buf_add_highlight(0, -1, 'MathZone', i - 1, zone.start - 1, zone.stop)
-        end
-    end
+	local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+	for i, line in ipairs(lines) do
+		-- Reset highlights before applying new ones
+		vim.api.nvim_buf_clear_namespace(0, -1, 0, -1)
+		local math_zones = find_math_zones(line)
+		for _, zone in ipairs(math_zones) do
+			-- Apply specific settings or behaviours to the identified math zones
+			vim.api.nvim_buf_add_highlight(0, -1, "MathZone", i - 1, zone.start - 1, zone.stop)
+		end
+	end
 end
 
 -- Command to apply math zone settings
-vim.api.nvim_create_user_command('ApplyMathZoneSettings', apply_math_zone_settings, {})
+vim.api.nvim_create_user_command("ApplyMathZoneSettings", apply_math_zone_settings, {})
 
 -- Highlight math zones with bright red
-vim.cmd [[highlight MathZone guifg=#ff0000 gui=bold]]
+vim.cmd([[highlight MathZone guifg=#ff0000 gui=bold]])
 
 -- Autocmd to apply math zone settings
-vim.api.nvim_create_autocmd({"BufReadPost", "BufWritePost"}, {
-    pattern = "*.tex",
-    command = "ApplyMathZoneSettings"
+vim.api.nvim_create_autocmd({ "BufReadPost", "BufWritePost" }, {
+	pattern = "*.tex",
+	command = "ApplyMathZoneSettings",
 })
 
 -- Command to check if the cursor is in a math zone
--- vim.api.nvim_create_user_command('CheckCursorMathZone', function()
---     if M.is_mathzone() then
---         print("Cursor is in a math zone")
---     else
---         print("Cursor is NOT in a math zone")
---     end
--- end, {})
+vim.api.nvim_create_user_command("CheckCursorMathZone", function()
+	if M.math_mode() then
+		print("Cursor is in a math mode")
+	else
+		print("Cursor is NOT in a math mode")
+	end
+end, {})
 
 return M
 
@@ -543,7 +639,7 @@ return M
 Next, test it with:
 
 ```lua
-    -- Assumming that you have a directory called `TEX` containing `conditions.lua` under the `lua` one.
+    -- Assumming that you have a directory called `TEX` containing `conditions.lua` under the `lua`, e.g `~/.config/nvim/lua`.
     local tex = require("TEX.conditions")
 
     autosnippet({ trig='//', name='fraction', dscr="fraction (general)"},
@@ -559,12 +655,12 @@ And in the following
 ```tex
    \begin{document} or \starttext
 
-   \startformula or \begin{formula}
+   \startformula or \begin{equation}
       {1}
-   \stopformula or \end{formula}
+   \stopformula or \end{equation}
 
    {2}
-   ${3}$ {4} ${5}$
+   ${3}$ {4} ${5} \text{{6}}$
    \end{document} or \stoptext
 ```
-the trigger `//` should be expanded to `\frac{}{} ` at {1}, {3} and {5} but not at {2} or {4}.
+the trigger `//` should be expanded to `\frac{}{} ` at {1}, {3} and {5} but not at {2} or {4} or {6}. Anything inside `\text{}` is treated as `text` not `mathmode`.
