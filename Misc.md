@@ -367,272 +367,558 @@ s("tab", fmt([[
 And here's the result:  
 ![output](https://user-images.githubusercontent.com/41961280/145810589-f68259a1-a1a6-4e39-87ab-4ab4d7112cc5.gif)
 
-## Conditional expansion for non-VimTeX users.
-If you aren't using VimTeX or want to be independent from its `in_mathzone()` function, then you might find the below suggestion helpful. You can also hook it to your snippets for `markdown` as well, not just for `.tex`.  
+## Mathematical Context Detection for Conditional Expansion without relying on VimTeX's `in_mathzone()`.
+If you aren't using VimTeX or want to be independent from its `in_mathzone()` function, then you might find the below suggestions helpful. You can also hook it to your snippets for `markdown` as well, not just for `*.tex`.  
 
 ```lua
--- This module contains functions to check if the cursor is in a particular environment
+--[[  
+Optimised Mathematical Context Detection Module for LuaSnip's autosnippets  
+
+Features:  
+- Performance-optimised unified caching  
+- Flexible incremental parsing configuration  
+- Robust math environment detection  
+- Multiple fallback strategies  
+
+Last updated: 2025-04-16  
+--]]
+
 local M = {}
+
+------------------------------------------------------------------------------
+-- UNIFIED CACHE MECHANISM
+------------------------------------------------------------------------------
+local function create_unified_cache(max_size)
+  local cache = {
+    max_size = max_size or 300,
+    items = {},
+    access_order = {},
+  }
+
+  function cache:get(namespace, key)
+    local full_key = string.format("%s:%s", namespace, tostring(key))
+    local value = self.items[full_key]
+
+    if value then
+      -- Move to most recently used (MRU)
+      for i, k in ipairs(self.access_order) do
+        if k == full_key then
+          table.remove(self.access_order, i)
+          break
+        end
+      end
+      table.insert(self.access_order, full_key)
+      return value
+    end
+
+    return nil
+  end
+
+  function cache:set(namespace, key, value)
+    local full_key = string.format("%s:%s", namespace, tostring(key))
+
+    -- Remove existing entry
+    self.items[full_key] = nil
+    for i, k in ipairs(self.access_order) do
+      if k == full_key then
+        table.remove(self.access_order, i)
+        break
+      end
+    end
+
+    -- Add new item
+    self.items[full_key] = value
+    table.insert(self.access_order, full_key)
+
+    -- Evict if over max size
+    if #self.access_order > self.max_size then
+      local oldest = table.remove(self.access_order, 1)
+      self.items[oldest] = nil
+    end
+  end
+
+  return cache
+end
+
+------------------------------------------------------------------------------
+-- CONFIGURATION AND SETUP
+------------------------------------------------------------------------------
+M.config = {
+  -- Performance and parsing configuration
+  cache_size = 300,
+  incremental_parsing = {
+    enabled = false,
+    max_lines_for_full_parse = 1000,
+    partial_update_threshold = 50,
+  },
+
+  -- Logging and debugging
+  debug = false,
+
+  -- Detection method priorities
+  detection_strategies = {
+    "cache", -- Fastest
+    "treesitter",
+    "regex",
+    "environment", -- Slowest
+  },
+
+  -- Math environment definitions
+  math_environments = {
+    latex = {
+      formula = true,
+      equation = true,
+      align = true,
+      displaymath = true,
+      subformulas = true,
+      gather = true,
+      multline = true,
+      tkzpicture = false,
+    },
+    context = {
+      environments = {
+        formula = {
+          start_pattern = "\\startformula",
+          end_pattern = "\\stopformula",
+          is_math = true,
+        },
+        subformulas = {
+          start_pattern = "\\startsubformulas",
+          end_pattern = "\\stopsubformulas",
+          is_math = true,
+        },
+        placeformula = {
+          start_pattern = "\\startplaceformula",
+          end_pattern = "\\stopplaceformula",
+          is_math = true,
+        },
+        tikzpicture = {
+          start_pattern = "\\starttikzpicture",
+          end_pattern = "\\stoptikzpicture",
+          is_math = false, -- might not be strictly a math environment
+        },
+        MPcode = {
+          start_pattern = "\\startMPcode",
+          end_pattern = "\\stopMPcode",
+          is_math = false, -- MetaPost code, not strictly math
+        },
+      },
+      -- Keep the original boolean flags for backward compatibility
+      startformula = true,
+      stopformula = true,
+      startsubformulas = true,
+      stopsubformulas = true,
+      startplaceformula = true,
+      stopplaceformula = true,
+      starttikzpicture = true,
+      stoptikzpicture = true,
+      startMPcode = true,
+      stopMPcode = true,
+    },
+    sile = {
+      environments = {
+        math_display = {
+          start_pattern = "\\begin%[mode=display%]{math}",
+          end_pattern = "\\end{math}",
+          inline = false,
+        },
+        math_inline = {
+          start_pattern = "\\math{",
+          end_pattern = "}",
+          inline = true,
+        },
+      },
+      -- Additional SILE-specific math-related configurations
+      math_attributes = {
+        display = true,
+        inline = true,
+      },
+    },
+  },
+}
+
+-- Unified cache initialization
+M.cache = create_unified_cache(M.config.cache_size)
+
+------------------------------------------------------------------------------
+-- INCREMENTAL PARSING HELPER
+------------------------------------------------------------------------------
+local function get_incremental_parser(buffer, language)
+  local parser = vim.treesitter.get_parser(buffer, language)
+  local config = M.config.incremental_parsing
+
+  if not config.enabled then
+    local line_count = vim.api.nvim_buf_line_count(buffer)
+
+    -- Resolve max_lines_for_full_parse if it's a function
+    local max_lines = type(config.max_lines_for_full_parse) == "function" and config.max_lines_for_full_parse()
+      or config.max_lines_for_full_parse
+
+    if line_count > max_lines then
+      parser:parse(true) -- Force full parse
+    end
+  end
+
+  return parser
+end
+
+------------------------------------------------------------------------------
+-- CONFIGURATION SETUP
+------------------------------------------------------------------------------
+function M.setup(user_config)
+  -- Deep merge configurations
+  M.config = vim.tbl_deep_extend("force", M.config, user_config or {})
+
+  -- Validate incremental parsing configuration
+  if type(M.config.incremental_parsing.enabled) ~= "boolean" then
+    M.config.incremental_parsing.enabled = false
+
+    if M.config.debug then
+      vim.notify("Invalid incremental parsing setting. Defaulting to false.", vim.log.levels.WARN)
+    end
+  end
+
+  -- Reinitialize cache with new size
+  M.cache = create_unified_cache(M.config.cache_size)
+
+  -- Optional debug logging
+  if M.config.debug then
+    vim.notify("Math Detection Config: " .. vim.inspect(M.config), vim.log.levels.DEBUG)
+  end
+end
 
 ------------------------------------------------------------------------------
 -- HELPER FUNCTIONS
 ------------------------------------------------------------------------------
-
--- Get the current line number and column
 local function get_cursor_pos()
-	local cursor = vim.api.nvim_win_get_cursor(0)
-	-- vim API returns 0-based column, so we need to add 1 to column
-	return cursor[1], cursor[2] + 1
+  local cursor = vim.api.nvim_win_get_cursor(0)
+  return cursor[1], cursor[2] + 1
 end
 
--- Get the range of visible rows
-local function get_visible_rows(current_row)
-	-- Get the height of the current window
-	local win_height = vim.api.nvim_win_get_height(0)
+------------------------------------------------------------------------------
+-- MATH ZONE DETECTION
+------------------------------------------------------------------------------
+local function create_math_query()
+  local cached_query = nil
 
-	-- Calculate the first and last visible rows
-	local first_visible_row = math.max(1, current_row - math.floor(win_height / 2))
-	local last_visible_row = math.min(vim.api.nvim_buf_line_count(0), current_row + math.ceil(win_height / 2))
+  return function()
+    if not cached_query then
+      cached_query = vim.treesitter.query.parse(
+        "latex",
+        [[  
+        (  
+          (inline_formula) @inline  
+          (displayed_equation) @display  
+          (math_delimiter) @delim  
+          (math_environment) @latex  
+          (generic_command) @context  
+          (generic_command) @sile  
+        )  
+        ]]
+      )
+    end
+    return cached_query
+  end
+end
 
-	return first_visible_row, last_visible_row
+local get_math_query = create_math_query()
+
+function M.is_mathzone()
+  local current_row, current_col = get_cursor_pos()
+  local buffer_id = vim.api.nvim_get_current_buf()
+  local cache_key = string.format("%d:%d", current_row, current_col)
+
+  -- Check cache first
+  local cached_result = M.cache:get("mathzone", cache_key)
+  if cached_result ~= nil then
+    return cached_result
+  end
+
+  -- Use incremental parser, make sure that you run `:TSInstall latex`
+  local parser = get_incremental_parser(0, "latex")
+  if not parser then
+    return M.is_mathzone_fallback()
+  end
+
+  local root = parser:parse()[1]:root()
+  local row, col = get_cursor_pos()
+  local cursor_row, cursor_col = row - 1, col - 1
+
+  local query = get_math_query()
+
+  local function check_math_environment(node, capture)
+    local env_name = vim.treesitter.get_node_text(node, 0):gsub("[\\{}]", ""):lower()
+    local s_row, s_col, e_row, e_col = node:range()
+
+    local env_types = {
+      latex = M.config.math_environments.latex,
+      context = M.config.math_environments.context.environments or {},
+      sile = M.config.math_environments.sile.environments or {},
+    }
+
+    for type, env_list in pairs(env_types) do
+      -- Check for structured environments
+      if env_list.environments then
+        for name, env_config in pairs(env_list.environments) do
+          if name == env_name and env_config.is_math ~= false then
+            if
+              cursor_row >= s_row
+              and cursor_row <= e_row
+              and (cursor_row > s_row or cursor_col >= s_col)
+              and (cursor_row < e_row or cursor_col < e_col)
+            then
+              return true
+            end
+          end
+        end
+      end
+
+      -- Check for flat boolean definitions
+      if env_list[env_name] then
+        if
+          cursor_row >= s_row
+          and cursor_row <= e_row
+          and (cursor_row > s_row or cursor_col >= s_col)
+          and (cursor_row < e_row or cursor_col < e_col)
+        then
+          return true
+        end
+      end
+    end
+
+    return false
+  end
+  for id, node in query:iter_captures(root, 0) do
+    local capture = query.captures[id]
+    local s_row, s_col, e_row, e_col = node:range()
+
+    local is_in_zone = (capture == "inline" or capture == "display" or capture == "delim")
+      and cursor_row >= s_row
+      and cursor_row <= e_row
+      and (cursor_row > s_row or cursor_col >= s_col)
+      and (cursor_row < e_row or cursor_col < e_col)
+
+    local is_math_env = (capture == "latex" or capture == "context" or capture == "sile")
+      and check_math_environment(node, capture)
+
+    if is_in_zone or is_math_env then
+      M.cache:set("mathzone", cache_key, true)
+      return true
+    end
+  end
+
+  M.cache:set("mathzone", cache_key, false)
+  return false
+end
+
+------------------------------------------------------------------------------
+-- REGEX-BASED DETECTION
+------------------------------------------------------------------------------
+local function safe_regex_matcher(line)
+  local matches = {}
+  local patterns = {
+    { pattern = "()%$(.-)%$()", type = "inline" },
+    { pattern = "()%$%$(.-)%$%$()", type = "display" },
+    { pattern = "()\\(%(.-)\\%)())", type = "latex_inline" },
+    { pattern = "()\\(%[.-)\\%]())", type = "latex_display" },
+  }
+
+  for _, pat in ipairs(patterns) do
+    for start, content, stop in line:gmatch(pat.pattern) do
+      table.insert(matches, {
+        type = pat.type,
+        start = start,
+        stop = stop,
+        content = content,
+      })
+    end
+  end
+
+  return matches
+end
+
+function M.is_mathzone_fallback()
+  local current_row, current_col = get_cursor_pos()
+  local line = vim.api.nvim_buf_get_lines(0, current_row - 1, current_row, false)[1] or ""
+
+  local matches = safe_regex_matcher(line)
+
+  for _, zone in ipairs(matches) do
+    if current_col >= zone.start and current_col <= zone.stop then
+      return true
+    end
+  end
+
+  return false
 end
 
 ------------------------------------------------------------------------------
 -- ENVIRONMENT DETECTION
 ------------------------------------------------------------------------------
-
--- Searches up and down to find \startENV or \begin{ENV} and \stopENV or \end{ENV}.
--- Also handles optional args for ConTeXt: e.g. \startformula[...].
-local function search_nested_env(env_name, current_row)
-	local first_visible_row, last_visible_row = get_visible_rows(current_row)
-
-	-- Define patterns with optional arguments
-	local start_patterns = {
-		"\\begin{" .. env_name .. "}",
-		"\\start" .. env_name,
-	}
-	local end_patterns = {
-		"\\end{" .. env_name .. "}",
-		"\\stop" .. env_name,
-	}
-
-	-- Function to find all environment markers
-	local function find_all_env_markers(patterns, from_line, to_line, step)
-		local markers = {}
-		for line_num = from_line, to_line, step do
-      -- Handle scenarios for empty lines and invalid lines
-			local text = vim.api.nvim_buf_get_lines(0, line_num - 1, line_num, false)[1] or ""
-			for _, pat in ipairs(patterns) do
-				local start, _ = text:find(pat)
-				if start then
-					-- Determine type based on pattern content
-					local is_start = pat:find("start") or pat:find("begin")
-					table.insert(markers, {
-						line = line_num,
-						type = is_start and "start" or "end",
-					})
-				end
-			end
-		end
-		return markers
-	end
-
-	-- Find all start and end markers
-	local start_markers = find_all_env_markers(start_patterns, 1, vim.api.nvim_buf_line_count(0), 1)
-	local end_markers = find_all_env_markers(end_patterns, 1, vim.api.nvim_buf_line_count(0), 1)
-
-	-- Sort markers by line number
-	table.sort(start_markers, function(a, b)
-		return a.line < b.line
-	end)
-	table.sort(end_markers, function(a, b)
-		return a.line < b.line
-	end)
-
-	-- Determine if cursor is in a nested environment
-	local nested_level = 0
-	local last_env_start = nil
-	local last_env_end = nil
-
-	-- Track environment boundaries
-	for _, start_marker in ipairs(start_markers) do
-		if start_marker.line <= current_row then
-			nested_level = nested_level + 1
-			last_env_start = start_marker.line
-		end
-	end
-
-	for _, end_marker in ipairs(end_markers) do
-		if end_marker.line <= current_row then
-			nested_level = nested_level - 1
-			last_env_end = end_marker.line
-		end
-	end
-
-	-- Additional check to ensure cursor is not just on the boundary lines
-	local is_on_start_line = current_row == last_env_start
-	local is_on_end_line = current_row == last_env_end
-
-	-- Cursor is in math mode if:
-	-- 1. Nested level is positive AND
-	-- 2. Not on the exact start or end line of the environment
-	return nested_level > 0 and not (is_on_start_line or is_on_end_line)
-end
-
--- Function to check if the cursor is in a particular environment
-local function in_env(env_name)
-	return search_nested_env(env_name, get_cursor_pos())
-end
-
--- Function to check if the cursor is inside \text{...}
-local function is_cursor_in_text_command()
-  -- Retrieve the current cursor row and column
-  local current_row, current_col = get_cursor_pos()
-
-  -- Safely retrieve the current line, handling potential empty lines  
-  -- If the line is empty, use an empty string to prevent nil errors
-  local line = vim.api.nvim_buf_get_lines(0, current_row - 1, current_row, false)[1] or ""
-
-  -- Find the start and end positions of the \text{} command 
-  local text_start = line:find("\\text{")
-  local text_end = line:find("}")
-
-  -- Check if the \text{} command exists and the cursor is within its bounds  
-  -- Conditions:  
-  -- 1. text_start must exist (command present)  
-  -- 2. text_end must exist (closing brace present)  
-  -- 3. Current column must be after the start of \text{   
-  -- 4. Current column must be before the closing }  
-  if text_start and text_end and text_start < current_col and current_col < text_end then
-    return true
-  else
+local function in_environment(env_name)
+  -- Early exit for extremely large files
+  local total_lines = vim.api.nvim_buf_line_count(0)
+  if total_lines > 10000 then
     return false
   end
+
+  local current_row = get_cursor_pos()
+  local cache_key = string.format("%d:%s", current_row, env_name)
+
+  local cached_result = M.cache:get("environment", cache_key)
+  if cached_result ~= nil then
+    if M.config.debug then
+      vim.notify(
+        string.format("Environment '%s' cache hit: %s", env_name, tostring(cached_result)),
+        vim.log.levels.DEBUG
+      )
+    end
+    return cached_result
+  end
+
+  local start_patterns = {
+    "\\begin{" .. env_name .. "}",
+    "\\begin%[.-%]{math}",
+    "\\start" .. env_name,
+  }
+
+  local end_patterns = {
+    "\\end{" .. env_name .. "}",
+    "\\end%[.-%]{math}",
+    "\\stop" .. env_name,
+  }
+
+  local last_start_marker = nil
+  for line_num = current_row, 1, -1 do
+    local text = vim.api.nvim_buf_get_lines(0, line_num - 1, line_num, false)[1] or ""
+
+    for _, pat in ipairs(start_patterns) do
+      if text:find(pat, 1, true) then
+        last_start_marker = line_num
+        -- Break the loop once a start marker is found
+        break
+      end
+    end
+
+    if last_start_marker then
+      break
+    end
+  end
+
+  if not last_start_marker then
+    M.cache:set("environment", cache_key, false)
+    return false
+  end
+
+  for line_num = last_start_marker, vim.api.nvim_buf_line_count(0) do
+    local text = vim.api.nvim_buf_get_lines(0, line_num - 1, line_num, false)[1] or ""
+
+    for _, pat in ipairs(end_patterns) do
+      if text:find(pat, 1, true) then
+        local result = line_num > current_row and last_start_marker < current_row
+        M.cache:set("environment", cache_key, result)
+        return result
+      end
+    end
+  end
+
+  local result = last_start_marker < current_row
+  M.cache:set("environment", cache_key, result)
+
+  if M.config.debug then
+    vim.notify(string.format("Environment detection for '%s': %s", env_name, tostring(result)), vim.log.levels.DEBUG)
+  end
+
+  return result
 end
 
 ------------------------------------------------------------------------------
--- INLINE MATH DETECTION
+-- SPECIFIC ENVIRONMENT CHECKS
 ------------------------------------------------------------------------------
-
--- Function to identify math zones in a line
-local function find_math_zones(line)
-	local math_patterns = {
-		"%$%$.+%$%$", -- $$...$$
-		"\\\\%[.+\\\\%]", -- \[...\]
-		"\\\\%(.+\\\\%)", -- \( ... \)
-		"%$[^$]+%$", -- inline math $...$
-	}
-	local math_zones = {}
-	for _, pattern in ipairs(math_patterns) do
-		local s, e = 1, 1
-		while s do
-			s, e = string.find(line, pattern, e)
-			if s then
-				table.insert(math_zones, { start = s, stop = e })
-				e = e + 1
-			end
-		end
-	end
-	return math_zones -- = { { start = 1, stop = 16 }, { start = 18, stop = 33 }, ... }
-end
-
-------------------------------------------------------------------------------
--- SHARED API
-------------------------------------------------------------------------------
-
--- Check if the cursor is inside a math zone
-function M.is_mathzone()
-	-- Get the cursor position
-	local current_row, current_col = get_cursor_pos()
-
-	-- Get the content of the current line
-	-- Handle scenarios for empty lines and invalid lines
-	local line = vim.api.nvim_buf_get_lines(0, current_row - 1, current_row, false)[1] or ""
-
-	-- Find the math zones in the line
-	local math_zones = find_math_zones(line)
-
-	for _, zone in ipairs(math_zones) do
-		-- Check if the cursor is inside a math zone, excluding the delimiters
-		if current_col > zone.start and current_col < zone.stop then
-			return true
-		end
-	end
-
-	return false
-end
-
--- Specific environment checks
 M.in_text = function()
-	return in_env("text") and not M.math_mode()
-end
-
-M.in_math_range = function()
-	return in_env("formula")
-		or in_env("subformulas")
-		or in_env("equation")
-		or in_env("align")
-		or in_env("displaymath")
-		or in_env("gather")
-		or in_env("multline")
+  return in_environment("text") and not M.math_mode()
 end
 
 M.in_tikz = function()
-	return in_env("tikzpicture")
+  return in_environment("tikzpicture")
 end
 
 M.in_bullets = function()
-	return in_env("itemize") or in_env("enumerate")
+  return in_environment("itemize") or in_environment("enumerate")
 end
 
 M.in_MPcode = function()
-	return in_env("MPcode")
+  return in_environment("MPcode")
 end
 
-M.math_mode = function()
-  -- Check if the cursor is inside a text command
-  if is_cursor_in_text_command() then
-    return false
+local function is_math_range()
+  local math_ranges = {
+    "formula",
+    "subformulas",
+    "equation",
+    "align",
+    "displaymath",
+    "gather",
+    "multline",
+  }
+
+  for _, env in ipairs(math_ranges) do
+    if in_environment(env) then
+      return true
+    end
   end
-	return M.is_mathzone() or M.in_math_range()
+
+  return false
 end
 
--- Function to apply settings to math zones
-local function apply_math_zone_settings()
-	local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
-	for i, line in ipairs(lines) do
-		-- Reset highlights before applying new ones
-		vim.api.nvim_buf_clear_namespace(0, -1, 0, -1)
-		local math_zones = find_math_zones(line)
-		for _, zone in ipairs(math_zones) do
-			-- Apply specific settings or behaviours to the identified math zones
-			vim.api.nvim_buf_add_highlight(0, -1, "MathZone", i - 1, zone.start - 1, zone.stop)
-		end
-	end
+------------------------------------------------------------------------------
+-- TEXT COMMAND DETECTION
+------------------------------------------------------------------------------
+local function is_cursor_in_text_command()
+  local current_row, current_col = get_cursor_pos()
+  local line = vim.api.nvim_buf_get_lines(0, current_row - 1, current_row, false)[1] or ""
+
+  local text_start = line:find("\\text{")
+  local text_end = line:find("}")
+
+  return text_start and text_end and text_start < current_col and current_col < text_end
 end
 
--- Command to apply math zone settings
-vim.api.nvim_create_user_command("ApplyMathZoneSettings", apply_math_zone_settings, {})
+------------------------------------------------------------------------------
+-- MATH MODE DETECTION
+------------------------------------------------------------------------------
+function M.math_mode()
+  return (M.cache:get("mathzone", string.format("%d:%d", get_cursor_pos())) == true) and not is_cursor_in_text_command()
+    or (M.is_mathzone() or M.is_mathzone_fallback() or is_math_range()) and not is_cursor_in_text_command()
+end
 
--- Highlight math zones with bright red
-vim.cmd([[highlight MathZone guifg=#ff0000 gui=bold]])
-
--- Autocmd to apply math zone settings
-vim.api.nvim_create_autocmd({ "BufReadPost", "BufWritePost" }, {
-	pattern = "*.tex",
-	command = "ApplyMathZoneSettings",
-})
-
--- Command to check if the cursor is in a math zone
+------------------------------------------------------------------------------
+-- NEOVIM INTEGRATION
+------------------------------------------------------------------------------
 vim.api.nvim_create_user_command("CheckCursorMathZone", function()
-	if M.math_mode() then
-		print("Cursor is in a math mode")
-	else
-		print("Cursor is NOT in a math mode")
-	end
+  if M.math_mode() then
+    print("Cursor is in a math mode")
+  else
+    print("Cursor is NOT in a math mode")
+  end
 end, {})
 
+-- Initialize with default configuration
+M.setup({
+  cache_size = 500,
+  incremental_parsing = {
+    enabled = false,
+    max_lines_for_full_parse = function()
+      local line_count = vim.api.nvim_buf_line_count(0)
+      return math.max(line_count, 1000) -- Minimum 1000 lines
+    end,
+    partial_update_threshold = 40,
+  },
+  debug = true,
+})
+
 return M
+
 
 ```
 
