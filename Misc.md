@@ -200,6 +200,9 @@ local function find_dynamic_node(node)
 	-- actual use is to refer to the dynamicNode that generated the snippet).
 	while not node.dynamicNode do
 		node = node.parent
+		if not node then
+			return
+		end
 	end
 	return node.dynamicNode
 end
@@ -215,6 +218,10 @@ function dynamic_node_external_update(func_indx)
 	-- find current node and the innermost dynamicNode it is inside.
 	local current_node = ls.session.current_nodes[vim.api.nvim_get_current_buf()]
 	local dynamic_node = find_dynamic_node(current_node)
+
+	if not dynamic_node then
+		return
+	end
 
 	-- to identify current node in new snippet, if it is available.
 	external_update_id = external_update_id + 1
