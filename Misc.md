@@ -387,7 +387,7 @@ Features:
 - Robust math environment detection  
 - Multiple fallback strategies  
 
-Last updated: 2025-04-16  
+Last updated: 2025-04-18  
 --]]
 
 local M = {}
@@ -395,53 +395,138 @@ local M = {}
 ------------------------------------------------------------------------------
 -- UNIFIED CACHE MECHANISM
 ------------------------------------------------------------------------------
-local function create_unified_cache(max_size)
-  local cache = {
-    max_size = max_size or 300,
-    items = {},
-    access_order = {},
+local function create_unified_cache(options)
+  -- Default configuration with nil-safe options handling
+  local config = {
+    max_size = (options and options.max_size) or 100,
+    on_evict = (options and options.on_evict) or function() end,
+    on_miss = (options and options.on_miss) or function() end,
+    eviction_strategy = (options and options.eviction_strategy) or "lru",
   }
 
+  -- More efficient data structure using a combination of hash and ordered list
+  local cache = {
+    items = {}, -- Main item storage
+    access_count = {}, -- Track access frequency
+    last_access = {}, -- Track last access time
+
+    -- Configuration
+    config = config,
+  }
+
+  -- Use a more efficient tracking mechanism
+  local function update_access_tracking(full_key)
+    -- Increment access count
+    cache.access_count[full_key] = (cache.access_count[full_key] or 0) + 1
+
+    -- Update last access time
+    cache.last_access[full_key] = os.time()
+  end
+
+  -- Advanced eviction strategies
+  local eviction_strategies = {
+    -- Least Recently Used (LRU)
+    lru = function()
+      local oldest_key = nil
+      local oldest_time = math.huge
+
+      for key, access_time in pairs(cache.last_access) do
+        if access_time < oldest_time then
+          oldest_key = key
+          oldest_time = access_time
+        end
+      end
+
+      return oldest_key
+    end,
+
+    -- Least Frequently Used (LFU)
+    lfu = function()
+      local least_used_key = nil
+      local least_count = math.huge
+
+      for key, count in pairs(cache.access_count) do
+        if count < least_count then
+          least_used_key = key
+          least_count = count
+        end
+      end
+
+      return least_used_key
+    end,
+
+    -- Adaptive Replacement Cache (ARC) - Simplified version
+    arc = function()
+      local lru_key = eviction_strategies.lru()
+      local lfu_key = eviction_strategies.lfu()
+
+      -- Combine LRU and LFU strategies
+      return lru_key or lfu_key
+    end,
+  }
+
+  -- Namespace-aware cache get method
   function cache:get(namespace, key)
     local full_key = string.format("%s:%s", namespace, tostring(key))
     local value = self.items[full_key]
 
     if value then
-      -- Move to most recently used (MRU)
-      for i, k in ipairs(self.access_order) do
-        if k == full_key then
-          table.remove(self.access_order, i)
-          break
-        end
-      end
-      table.insert(self.access_order, full_key)
+      -- Update access tracking
+      update_access_tracking(full_key)
       return value
+    else
+      -- Trigger cache miss callback
+      config.on_miss(namespace, key)
+      return nil
     end
-
-    return nil
   end
 
+  -- Namespace-aware cache set method
   function cache:set(namespace, key, value)
     local full_key = string.format("%s:%s", namespace, tostring(key))
 
-    -- Remove existing entry
-    self.items[full_key] = nil
-    for i, k in ipairs(self.access_order) do
-      if k == full_key then
-        table.remove(self.access_order, i)
-        break
+    -- Check if we need to evict an item
+    if #vim.tbl_keys(self.items) >= config.max_size then
+      -- Select eviction strategy
+      local evict_strategy = eviction_strategies[config.eviction_strategy] or eviction_strategies.lru
+
+      local key_to_evict = evict_strategy()
+
+      if key_to_evict then
+        -- Trigger eviction callback
+        config.on_evict(key_to_evict, self.items[key_to_evict])
+
+        -- Remove evicted item
+        self.items[key_to_evict] = nil
+        self.access_count[key_to_evict] = nil
+        self.last_access[key_to_evict] = nil
       end
     end
 
-    -- Add new item
+    -- Add or update item
     self.items[full_key] = value
-    table.insert(self.access_order, full_key)
+    update_access_tracking(full_key)
 
-    -- Evict if over max size
-    if #self.access_order > self.max_size then
-      local oldest = table.remove(self.access_order, 1)
-      self.items[oldest] = nil
-    end
+    return true
+  end
+
+  -- Additional utility methods
+  function cache:clear()
+    self.items = {}
+    self.access_count = {}
+    self.last_access = {}
+  end
+
+  function cache:size()
+    return #vim.tbl_keys(self.items)
+  end
+
+  function cache:stats()
+    return {
+      total_items = #vim.tbl_keys(self.items),
+      max_size = config.max_size,
+      eviction_strategy = config.eviction_strategy,
+    }
   end
 
   return cache
@@ -473,79 +558,75 @@ M.config = {
   -- Math environment definitions
   math_environments = {
     latex = {
-      formula = true,
+      -- Flat definitions
       equation = true,
       align = true,
       displaymath = true,
-      subformulas = true,
       gather = true,
       multline = true,
-      tkzpicture = false,
     },
     context = {
-      environments = {
-        formula = {
-          start_pattern = "\\startformula",
-          end_pattern = "\\stopformula",
-          is_math = true,
-        },
-        subformulas = {
-          start_pattern = "\\startsubformulas",
-          end_pattern = "\\stopsubformulas",
-          is_math = true,
-        },
-        placeformula = {
-          start_pattern = "\\startplaceformula",
-          end_pattern = "\\stopplaceformula",
-          is_math = true,
-        },
-        tikzpicture = {
-          start_pattern = "\\starttikzpicture",
-          end_pattern = "\\stoptikzpicture",
-          is_math = false, -- might not be strictly a math environment
-        },
-        MPcode = {
-          start_pattern = "\\startMPcode",
-          end_pattern = "\\stopMPcode",
-          is_math = false, -- MetaPost code, not strictly math
-        },
-      },
-      -- Keep the original boolean flags for backward compatibility
-      startformula = true,
-      stopformula = true,
-      startsubformulas = true,
-      stopsubformulas = true,
-      startplaceformula = true,
-      stopplaceformula = true,
-      starttikzpicture = true,
-      stoptikzpicture = true,
-      startMPcode = true,
-      stopMPcode = true,
-    },
-    sile = {
-      environments = {
-        math_display = {
-          start_pattern = "\\begin%[mode=display%]{math}",
-          end_pattern = "\\end{math}",
-          inline = false,
-        },
-        math_inline = {
-          start_pattern = "\\math{",
-          end_pattern = "}",
-          inline = true,
-        },
-      },
-      -- Additional SILE-specific math-related configurations
-      math_attributes = {
-        display = true,
-        inline = true,
-      },
+      -- Flat definitions
+      formula = true,
+      subformulas = true,
+      placeformula = true,
     },
   },
 }
 
 -- Unified cache initialization
-M.cache = create_unified_cache(M.config.cache_size)
+M.cache = create_unified_cache({
+  max_size = M.config.cache_size,
+  on_evict = function(key, value)
+    if M.config.debug then
+      vim.notify(string.format("Evicting cache key: %s (value: %s)", key, tostring(value)), vim.log.levels.DEBUG)
+    end
+  end,
+  on_miss = function(namespace, key)
+    if M.config.debug then
+      vim.notify(string.format("Cache miss in namespace %s for key %s", namespace, key), vim.log.levels.DEBUG)
+    end
+  end,
+  eviction_strategy = "lru",
+})
+
+------------------------------------------------------------------------------
+-- CONFIGURATION SETUP
+------------------------------------------------------------------------------
+function M.setup(user_config)
+  -- Deep merge configurations
+  M.config = vim.tbl_deep_extend("force", M.config, user_config or {})
+
+  -- Validate incremental parsing configuration
+  if type(M.config.incremental_parsing.enabled) ~= "boolean" then
+    M.config.incremental_parsing.enabled = false
+
+    if M.config.debug then
+      vim.notify("Invalid incremental parsing setting. Defaulting to false.", vim.log.levels.WARN)
+    end
+  end
+
+  -- Reinitialize cache with new size and configuration
+  M.cache = create_unified_cache({
+    max_size = M.config.cache_size,
+    on_evict = function(key, value)
+      if M.config.debug then
+        vim.notify(string.format("Evicting cache key: %s (value: %s)", key, tostring(value)), vim.log.levels.DEBUG)
+      end
+    end,
+    on_miss = function(namespace, key)
+      if M.config.debug then
+        vim.notify(string.format("Cache miss in namespace %s for key %s", namespace, key), vim.log.levels.DEBUG)
+      end
+    end,
+    eviction_strategy = M.config.eviction_strategy or "lru",
+  })
+
+  -- Optional debug logging
+  if M.config.debug then
+    vim.notify("Math Detection Config: " .. vim.inspect(M.config), vim.log.levels.DEBUG)
+  end
+end
 
 ------------------------------------------------------------------------------
 -- INCREMENTAL PARSING HELPER
@@ -567,31 +648,6 @@ local function get_incremental_parser(buffer, language)
   end
 
   return parser
-end
-
-------------------------------------------------------------------------------
--- CONFIGURATION SETUP
-------------------------------------------------------------------------------
-function M.setup(user_config)
-  -- Deep merge configurations
-  M.config = vim.tbl_deep_extend("force", M.config, user_config or {})
-
-  -- Validate incremental parsing configuration
-  if type(M.config.incremental_parsing.enabled) ~= "boolean" then
-    M.config.incremental_parsing.enabled = false
-
-    if M.config.debug then
-      vim.notify("Invalid incremental parsing setting. Defaulting to false.", vim.log.levels.WARN)
-    end
-  end
-
-  -- Reinitialize cache with new size
-  M.cache = create_unified_cache(M.config.cache_size)
-
-  -- Optional debug logging
-  if M.config.debug then
-    vim.notify("Math Detection Config: " .. vim.inspect(M.config), vim.log.levels.DEBUG)
-  end
 end
 
 ------------------------------------------------------------------------------
@@ -618,8 +674,7 @@ local function create_math_query()
           (displayed_equation) @display  
           (math_delimiter) @delim  
           (math_environment) @latex  
-          (generic_command) @context  
-          (generic_command) @sile  
+          (generic_command) @context 
         )  
         ]]
       )
@@ -657,39 +712,15 @@ function M.is_mathzone()
     local env_name = vim.treesitter.get_node_text(node, 0):gsub("[\\{}]", ""):lower()
     local s_row, s_col, e_row, e_col = node:range()
 
-    local env_types = {
-      latex = M.config.math_environments.latex,
-      context = M.config.math_environments.context.environments or {},
-      sile = M.config.math_environments.sile.environments or {},
-    }
-
-    for type, env_list in pairs(env_types) do
-      -- Check for structured environments
-      if env_list.environments then
-        for name, env_config in pairs(env_list.environments) do
-          if name == env_name and env_config.is_math ~= false then
-            if
-              cursor_row >= s_row
-              and cursor_row <= e_row
-              and (cursor_row > s_row or cursor_col >= s_col)
-              and (cursor_row < e_row or cursor_col < e_col)
-            then
-              return true
-            end
-          end
-        end
-      end
-
-      -- Check for flat boolean definitions
-      if env_list[env_name] then
-        if
-          cursor_row >= s_row
-          and cursor_row <= e_row
-          and (cursor_row > s_row or cursor_col >= s_col)
-          and (cursor_row < e_row or cursor_col < e_col)
-        then
-          return true
-        end
+    -- Check for flat boolean definitions
+    if M.config.math_environments[env_name] then
+      if
+        cursor_row >= s_row
+        and cursor_row <= e_row
+        and (cursor_row > s_row or cursor_col >= s_col)
+        and (cursor_row < e_row or cursor_col < e_col)
+      then
+        return true
       end
     end
 
@@ -728,6 +759,7 @@ local function safe_regex_matcher(line)
     { pattern = "()%$%$(.-)%$%$()", type = "display" },
     { pattern = "()\\(%(.-)\\%)())", type = "latex_inline" },
     { pattern = "()\\(%[.-)\\%]())", type = "latex_display" },
+    { pattern = "()\\math{(.-)}()", type = "sile_inline" },
   }
 
   for _, pat in ipairs(patterns) do
@@ -785,13 +817,11 @@ local function in_environment(env_name)
 
   local start_patterns = {
     "\\begin{" .. env_name .. "}",
-    "\\begin%[.-%]{math}",
     "\\start" .. env_name,
   }
 
   local end_patterns = {
     "\\end{" .. env_name .. "}",
-    "\\end%[.-%]{math}",
     "\\stop" .. env_name,
   }
 
@@ -800,7 +830,8 @@ local function in_environment(env_name)
     local text = vim.api.nvim_buf_get_lines(0, line_num - 1, line_num, false)[1] or ""
 
     for _, pat in ipairs(start_patterns) do
-      if text:find(pat, 1, true) then
+      -- if text:find(pat, 1, true) then
+      if text:find(pat) then
         last_start_marker = line_num
         -- Break the loop once a start marker is found
         break
@@ -861,6 +892,7 @@ end
 local function is_math_range()
   local math_ranges = {
     "formula",
+    "placeformula",
     "subformulas",
     "equation",
     "align",
@@ -876,6 +908,39 @@ local function is_math_range()
   end
 
   return false
+end
+
+function M.is_in_sile_display_math()
+  local current_row, current_col = get_cursor_pos()
+
+  -- Look for begin marker above current row
+  local begin_row = nil
+  for row = current_row, 1, -1 do
+    -- Handle empty lines too
+    local line = vim.api.nvim_buf_get_lines(0, row - 1, row, false)[1] or ""
+    if line:match("\\begin%[mode=display%]{math}") then
+      begin_row = row
+      break
+    end
+  end
+
+  -- If no begin marker found, not in display math
+  if not begin_row then
+    return false
+  end
+
+  -- Look for end marker below current row
+  local end_row = nil
+  for row = current_row, vim.api.nvim_buf_line_count(0) do
+    local line = vim.api.nvim_buf_get_lines(0, row - 1, row, false)[1] or ""
+    if line:match("\\end{math}") then
+      end_row = row
+      break
+    end
+  end
+
+  -- If we found begin and current row is between begin and end (or no end yet)
+  return begin_row <= current_row and (not end_row or current_row <= end_row)
 end
 
 ------------------------------------------------------------------------------
@@ -896,7 +961,8 @@ end
 ------------------------------------------------------------------------------
 function M.math_mode()
   return (M.cache:get("mathzone", string.format("%d:%d", get_cursor_pos())) == true) and not is_cursor_in_text_command()
-    or (M.is_mathzone() or M.is_mathzone_fallback() or is_math_range()) and not is_cursor_in_text_command()
+    or (M.is_mathzone() or M.is_mathzone_fallback() or is_math_range() or M.is_in_sile_display_math())
+      and not is_cursor_in_text_command()
 end
 
 ------------------------------------------------------------------------------
@@ -913,8 +979,9 @@ end, {})
 -- Initialize with default configuration
 M.setup({
   cache_size = 500,
+  eviction_strategy = "lru",
   incremental_parsing = {
-    enabled = false,
+    enabled = true,
     max_lines_for_full_parse = function()
       local line_count = vim.api.nvim_buf_line_count(0)
       return math.max(line_count, 1000) -- Minimum 1000 lines
@@ -924,8 +991,24 @@ M.setup({
   debug = true,
 })
 
-return M
+vim.api.nvim_create_user_command("DebugSileMath", function()
+  local current_row, current_col = get_cursor_pos()
+  local line = vim.api.nvim_buf_get_lines(0, current_row - 1, current_row, false)[1] or ""
 
+  print("SILE Math Debug")
+  print("Current line:", line)
+  print("Cursor position:", current_row, current_col)
+  print("In math mode:", M.math_mode())
+  print("In math environment:", in_environment("math"))
+  print("In SILE display math:", M.is_in_sile_display_math())
+
+  -- Test pattern matching
+  local test_string = "\\begin[mode=display]{math}"
+  print("Test string:", test_string)
+  print("Matches pattern \\begin%[mode=display%]{math}:", test_string:match("\\begin%[mode=display%]{math}") ~= nil)
+end, {})
+
+return M
 
 ```
 
