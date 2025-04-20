@@ -399,16 +399,18 @@ local function create_unified_cache(options)
   -- Default configuration with nil-safe options handling
   local config = {
     max_size = (options and options.max_size) or 100,
+    -- Optional callbacks when an item is not found
     on_evict = (options and options.on_evict) or function() end,
     on_miss = (options and options.on_miss) or function() end,
+    -- Method for choosing which item to remove when cache is full
     eviction_strategy = (options and options.eviction_strategy) or "lru",
   }
 
   -- More efficient data structure using a combination of hash and ordered list
   local cache = {
-    items = {}, -- Main item storage
-    access_count = {}, -- Track access frequency
-    last_access = {}, -- Track last access time
+    items = {},         -- Main item storage
+    access_count = {},  -- Track access frequency
+    last_access = {},   -- Track last access time
 
     -- Configuration
     config = config,
@@ -518,6 +520,7 @@ local function create_unified_cache(options)
   end
 
   function cache:size()
+    -- Return the number of items
     return #vim.tbl_keys(self.items)
   end
 
@@ -638,7 +641,7 @@ local function get_incremental_parser(buffer, language)
   if not config.enabled then
     local line_count = vim.api.nvim_buf_line_count(buffer)
 
-    -- Resolve max_lines_for_full_parse if it's a function
+    -- Resolve max_lines_for_full_parse if it's a function to give the user a chance to change it
     local max_lines = type(config.max_lines_for_full_parse) == "function" and config.max_lines_for_full_parse()
       or config.max_lines_for_full_parse
 
@@ -830,8 +833,8 @@ local function in_environment(env_name)
     local text = vim.api.nvim_buf_get_lines(0, line_num - 1, line_num, false)[1] or ""
 
     for _, pat in ipairs(start_patterns) do
-      -- if text:find(pat, 1, true) then
-      if text:find(pat) then
+      if text:find(pat, 1, true) then
+        -- if text:find(pat) then
         last_start_marker = line_num
         -- Break the loop once a start marker is found
         break
@@ -912,11 +915,18 @@ end
 
 function M.is_in_sile_display_math()
   local current_row, current_col = get_cursor_pos()
+  local buffer_id = vim.api.nvim_get_current_buf()
+  local cache_key = string.format("%d:%d", current_row, current_col)
+
+  -- Check cache first
+  local cached_result = M.cache:get("sile_display_math", cache_key)
+  if cached_result ~= nil then
+    return cached_result
+  end
 
   -- Look for begin marker above current row
   local begin_row = nil
   for row = current_row, 1, -1 do
-    -- Handle empty lines too
     local line = vim.api.nvim_buf_get_lines(0, row - 1, row, false)[1] or ""
     if line:match("\\begin%[mode=display%]{math}") then
       begin_row = row
@@ -926,21 +936,31 @@ function M.is_in_sile_display_math()
 
   -- If no begin marker found, not in display math
   if not begin_row then
+    -- Store negative result in cache before returning
+    M.cache:set("sile_display_math", cache_key, false)
     return false
   end
 
-  -- Look for end marker below current row
+  -- Look for end marker below the last found begin marker
   local end_row = nil
-  for row = current_row, vim.api.nvim_buf_line_count(0) do
+  local found_end_marker = false
+
+  for row = begin_row, vim.api.nvim_buf_line_count(0) do
     local line = vim.api.nvim_buf_get_lines(0, row - 1, row, false)[1] or ""
     if line:match("\\end{math}") then
+      found_end_marker = true
       end_row = row
       break
     end
   end
 
-  -- If we found begin and current row is between begin and end (or no end yet)
-  return begin_row <= current_row and (not end_row or current_row <= end_row)
+  -- Check if the cursor is within the display math environment
+  local result = begin_row <= current_row and (not found_end_marker or current_row <= end_row)
+
+  -- Store result in cache before returning
+  M.cache:set("sile_display_math", cache_key, result)
+
+  return result
 end
 
 ------------------------------------------------------------------------------
@@ -948,12 +968,22 @@ end
 ------------------------------------------------------------------------------
 local function is_cursor_in_text_command()
   local current_row, current_col = get_cursor_pos()
-  local line = vim.api.nvim_buf_get_lines(0, current_row - 1, current_row, false)[1] or ""
+  local buffer_id = vim.api.nvim_get_current_buf()
+  local cache_key = string.format("%d:%d", current_row, current_col)
 
+  -- Check cache
+  local cached_result = M.cache:get("text_command", cache_key)
+  if cached_result ~= nil then
+    return cached_result
+  end
+
+  local line = vim.api.nvim_buf_get_lines(buffer_id, current_row - 1, current_row, false)[1] or ""
   local text_start = line:find("\\text{")
   local text_end = line:find("}")
 
-  return text_start and text_end and text_start < current_col and current_col < text_end
+  local result = text_start and text_end and text_start < current_col and current_col < text_end
+  M.cache:set("text_command", cache_key, result)
+  return result
 end
 
 ------------------------------------------------------------------------------
@@ -979,16 +1009,16 @@ end, {})
 -- Initialize with default configuration
 M.setup({
   cache_size = 500,
-  eviction_strategy = "lru",
+  eviction_strategy = "arc",
   incremental_parsing = {
     enabled = true,
     max_lines_for_full_parse = function()
       local line_count = vim.api.nvim_buf_line_count(0)
       return math.max(line_count, 1000) -- Minimum 1000 lines
     end,
-    partial_update_threshold = 40,
+    partial_update_threshold = 50,
   },
-  debug = true,
+  debug = false, -- Set to true to enable debug logging
 })
 
 vim.api.nvim_create_user_command("DebugSileMath", function()
@@ -1031,12 +1061,12 @@ And in the following
 ```tex
    \begin{document} or \starttext
 
-   \startformula or \begin{equation}
+   \startformula or \begin{equation} or \begin[mode=display]{math}
       {1}
-   \stopformula or \end{equation}
+   \stopformula or \end{equation} or \end{math}
 
    {2}
-   ${3}$ {4} ${5} \text{{6}}$
+   ${3}$ {4} ${5} \text{{6}}$ or \math{x^2{7}}
    \end{document} or \stoptext
 ```
-the trigger `//` should be expanded to `\frac{}{} ` at {1}, {3} and {5} but not at {2} or {4} or {6}. Anything inside `\text{}` is treated as `text` not `mathmode`.
+the trigger `//` should be expanded to `\frac{}{} ` at {1}, {3}, {5} and {7} but not at {2} or {4} or {6}. Anything inside `\text{}` is treated as `text` not `mathmode`.
