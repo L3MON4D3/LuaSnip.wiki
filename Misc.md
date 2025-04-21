@@ -379,81 +379,71 @@ If you aren't using VimTeX or want to be independent from its `in_mathzone()` fu
 
 ```lua
 --[[  
-Optimised Mathematical Context Detection Module for LuaSnip's autosnippets  
+Optimized Mathematical Context Detection Module for LuaSnip's autosnippets.  
 
 Features:  
-- Performance-optimised unified caching  
-- Flexible incremental parsing configuration  
+- Performance-optimized unified caching  
+- Configurable incremental parsing  
 - Robust math environment detection  
 - Multiple fallback strategies  
 
-Last updated: 2025-04-18  
---]]
+Last updated: 2025-05-25  
+]]
+--
 
+-- Module table
 local M = {}
+local buffer_id = vim.api.nvim_get_current_buf() -- Current buffer ID
 
 ------------------------------------------------------------------------------
 -- UNIFIED CACHE MECHANISM
 ------------------------------------------------------------------------------
 local function create_unified_cache(options)
-  -- Default configuration with nil-safe options handling
+  -- Default configuration with options handling
   local config = {
-    max_size = (options and options.max_size) or 100,
-    -- Optional callbacks when an item is not found
+    max_size = (options and options.max_size) or 100, -- Maximum cache size
+    -- Callbacks for cache events
     on_evict = (options and options.on_evict) or function() end,
     on_miss = (options and options.on_miss) or function() end,
-    -- Method for choosing which item to remove when cache is full
+    -- Eviction strategy choice
     eviction_strategy = (options and options.eviction_strategy) or "lru",
   }
 
-  -- More efficient data structure using a combination of hash and ordered list
+  -- Cache storage structure
   local cache = {
-    items = {},         -- Main item storage
-    access_count = {},  -- Track access frequency
-    last_access = {},   -- Track last access time
-
-    -- Configuration
-    config = config,
+    items = {},         -- Cached items
+    access_count = {},  -- Access frequency tracking
+    last_access = {},   -- Last accessed timestamp tracking
+    config = config,    -- Cache configuration
   }
 
-  -- Use a more efficient tracking mechanism
+  -- Update access tracking
   local function update_access_tracking(full_key)
-    -- Increment access count
     cache.access_count[full_key] = (cache.access_count[full_key] or 0) + 1
-
-    -- Update last access time
-    cache.last_access[full_key] = os.time()
+    cache.last_access[full_key] = os.time() -- Update last access time
   end
 
-  -- Advanced eviction strategies
+  -- Eviction strategies
   local eviction_strategies = {
     -- Least Recently Used (LRU)
     lru = function()
-      local oldest_key = nil
-      local oldest_time = math.huge
-
+      local oldest_key, oldest_time = nil, math.huge
       for key, access_time in pairs(cache.last_access) do
         if access_time < oldest_time then
-          oldest_key = key
-          oldest_time = access_time
+          oldest_key, oldest_time = key, access_time
         end
       end
-
       return oldest_key
     end,
 
     -- Least Frequently Used (LFU)
     lfu = function()
-      local least_used_key = nil
-      local least_count = math.huge
-
+      local least_used_key, least_count = nil, math.huge
       for key, count in pairs(cache.access_count) do
         if count < least_count then
-          least_used_key = key
-          least_count = count
+          least_used_key, least_count = key, count
         end
       end
-
       return least_used_key
     end,
 
@@ -461,43 +451,35 @@ local function create_unified_cache(options)
     arc = function()
       local lru_key = eviction_strategies.lru()
       local lfu_key = eviction_strategies.lfu()
-
-      -- Combine LRU and LFU strategies
-      return lru_key or lfu_key
+      return lru_key or lfu_key -- Combine LRU and LFU strategies
     end,
   }
 
-  -- Namespace-aware cache get method
+  -- Namespace-aware cache getter method
   function cache:get(namespace, key)
     local full_key = string.format("%s:%s", namespace, tostring(key))
     local value = self.items[full_key]
 
     if value then
-      -- Update access tracking
-      update_access_tracking(full_key)
+      update_access_tracking(full_key) -- Update access tracking
       return value
     else
-      -- Trigger cache miss callback
-      config.on_miss(namespace, key)
+      config.on_miss(namespace, key) -- Trigger cache miss callback
       return nil
     end
   end
 
-  -- Namespace-aware cache set method
+  -- Namespace-aware cache setter method
   function cache:set(namespace, key, value)
     local full_key = string.format("%s:%s", namespace, tostring(key))
 
-    -- Check if we need to evict an item
+    -- Eviction logic
     if #vim.tbl_keys(self.items) >= config.max_size then
-      -- Select eviction strategy
       local evict_strategy = eviction_strategies[config.eviction_strategy] or eviction_strategies.lru
-
       local key_to_evict = evict_strategy()
 
       if key_to_evict then
-        -- Trigger eviction callback
-        config.on_evict(key_to_evict, self.items[key_to_evict])
-
+        config.on_evict(key_to_evict, self.items[key_to_evict]) -- Trigger eviction callback
         -- Remove evicted item
         self.items[key_to_evict] = nil
         self.access_count[key_to_evict] = nil
@@ -505,14 +487,14 @@ local function create_unified_cache(options)
       end
     end
 
-    -- Add or update item
+    -- Add or update cache item
     self.items[full_key] = value
     update_access_tracking(full_key)
 
     return true
   end
 
-  -- Additional utility methods
+  -- Utility methods
   function cache:clear()
     self.items = {}
     self.access_count = {}
@@ -520,8 +502,7 @@ local function create_unified_cache(options)
   end
 
   function cache:size()
-    -- Return the number of items
-    return #vim.tbl_keys(self.items)
+    return #vim.tbl_keys(self.items) -- Return the number of cached items
   end
 
   function cache:stats()
@@ -539,29 +520,28 @@ end
 -- CONFIGURATION AND SETUP
 ------------------------------------------------------------------------------
 M.config = {
-  -- Performance and parsing configuration
+  -- Performance and parsing settings
   cache_size = 300,
   incremental_parsing = {
-    enabled = false,
-    max_lines_for_full_parse = 1000,
-    partial_update_threshold = 50,
+    enabled = false, -- Enable/disable incremental parsing
+    max_lines_for_full_parse = 1000, -- Max lines for full parse
+    partial_update_threshold = 50, -- Threshold for partial updates
   },
 
   -- Logging and debugging
-  debug = false,
+  debug = false, -- Enable debug logging
 
   -- Detection method priorities
   detection_strategies = {
-    "cache", -- Fastest
-    "treesitter",
-    "regex",
-    "environment", -- Slowest
+    "cache",        -- Fastest
+    "treesitter",   -- Intermediate speed
+    "regex",        -- Slower fallback
+    "environment",  -- Slowest
   },
 
   -- Math environment definitions
   math_environments = {
     latex = {
-      -- Flat definitions
       equation = true,
       align = true,
       displaymath = true,
@@ -569,7 +549,6 @@ M.config = {
       multline = true,
     },
     context = {
-      -- Flat definitions
       formula = true,
       subformulas = true,
       placeformula = true,
@@ -577,7 +556,7 @@ M.config = {
   },
 }
 
--- Unified cache initialization
+-- Initialize the unified cache
 M.cache = create_unified_cache({
   max_size = M.config.cache_size,
   on_evict = function(key, value)
@@ -590,17 +569,17 @@ M.cache = create_unified_cache({
       vim.notify(string.format("Cache miss in namespace %s for key %s", namespace, key), vim.log.levels.DEBUG)
     end
   end,
-  eviction_strategy = "lru",
+  eviction_strategy = M.setup.eviction_strategy or "lru", -- Default eviction strategy
 })
 
 ------------------------------------------------------------------------------
 -- CONFIGURATION SETUP
 ------------------------------------------------------------------------------
 function M.setup(user_config)
-  -- Deep merge configurations
+  -- Deep merge user configurations
   M.config = vim.tbl_deep_extend("force", M.config, user_config or {})
 
-  -- Validate incremental parsing configuration
+  -- Validate incremental parsing settings
   if type(M.config.incremental_parsing.enabled) ~= "boolean" then
     M.config.incremental_parsing.enabled = false
 
@@ -609,7 +588,7 @@ function M.setup(user_config)
     end
   end
 
-  -- Reinitialize cache with new size and configuration
+  -- Reinitialize cache with new settings
   M.cache = create_unified_cache({
     max_size = M.config.cache_size,
     on_evict = function(key, value)
@@ -641,12 +620,12 @@ local function get_incremental_parser(buffer, language)
   if not config.enabled then
     local line_count = vim.api.nvim_buf_line_count(buffer)
 
-    -- Resolve max_lines_for_full_parse if it's a function to give the user a chance to change it
+    -- Determine max_lines_for_full_parse if it's a function
     local max_lines = type(config.max_lines_for_full_parse) == "function" and config.max_lines_for_full_parse()
       or config.max_lines_for_full_parse
 
     if line_count > max_lines then
-      parser:parse(true) -- Force full parse
+      parser:parse(true) -- Force a full parse if exceeds limit
     end
   end
 
@@ -657,13 +636,13 @@ end
 -- HELPER FUNCTIONS
 ------------------------------------------------------------------------------
 local function get_cursor_pos()
-  local cursor = vim.api.nvim_win_get_cursor(0)
-  return cursor[1], cursor[2] + 1
+  local cursor = vim.api.nvim_win_get_cursor(0) -- Get cursor position
+  return cursor[1], cursor[2] + 1 -- Return 1-indexed row and column
 end
 
-------------------------------------------------------------------------------
+-------------------------------------------------------------------------------
 -- MATH ZONE DETECTION
-------------------------------------------------------------------------------
+-------------------------------------------------------------------------------
 local function create_math_query()
   local cached_query = nil
 
@@ -677,7 +656,7 @@ local function create_math_query()
           (displayed_equation) @display  
           (math_delimiter) @delim  
           (math_environment) @latex  
-          (generic_command) @context 
+          (generic_command) @context   
         )  
         ]]
       )
@@ -690,7 +669,6 @@ local get_math_query = create_math_query()
 
 function M.is_mathzone()
   local current_row, current_col = get_cursor_pos()
-  local buffer_id = vim.api.nvim_get_current_buf()
   local cache_key = string.format("%d:%d", current_row, current_col)
 
   -- Check cache first
@@ -699,7 +677,7 @@ function M.is_mathzone()
     return cached_result
   end
 
-  -- Use incremental parser, make sure that you run `:TSInstall latex`
+  -- Use incremental parser; ensure you run `:TSInstall latex`
   local parser = get_incremental_parser(0, "latex")
   if not parser then
     return M.is_mathzone_fallback()
@@ -715,7 +693,7 @@ function M.is_mathzone()
     local env_name = vim.treesitter.get_node_text(node, 0):gsub("[\\{}]", ""):lower()
     local s_row, s_col, e_row, e_col = node:range()
 
-    -- Check for flat boolean definitions
+    -- Check if the environment is defined
     if M.config.math_environments[env_name] then
       if
         cursor_row >= s_row
@@ -729,6 +707,7 @@ function M.is_mathzone()
 
     return false
   end
+
   for id, node in query:iter_captures(root, 0) do
     local capture = query.captures[id]
     local s_row, s_col, e_row, e_col = node:range()
@@ -739,7 +718,7 @@ function M.is_mathzone()
       and (cursor_row > s_row or cursor_col >= s_col)
       and (cursor_row < e_row or cursor_col < e_col)
 
-    local is_math_env = (capture == "latex" or capture == "context" or capture == "sile")
+    local is_math_env = (capture == "latex" or capture == "context")
       and check_math_environment(node, capture)
 
     if is_in_zone or is_math_env then
@@ -760,8 +739,8 @@ local function safe_regex_matcher(line)
   local patterns = {
     { pattern = "()%$(.-)%$()", type = "inline" },
     { pattern = "()%$%$(.-)%$%$()", type = "display" },
-    { pattern = "()\\(%(.-)\\%)())", type = "latex_inline" },
-    { pattern = "()\\(%[.-)\\%]())", type = "latex_display" },
+    { pattern = "()\\(%(.-)\\%)()", type = "latex_inline" },
+    { pattern = "()\\(%[.-)\\%]()()", type = "latex_display" },
     { pattern = "()\\math{(.-)}()", type = "sile_inline" },
   }
 
@@ -781,7 +760,7 @@ end
 
 function M.is_mathzone_fallback()
   local current_row, current_col = get_cursor_pos()
-  local line = vim.api.nvim_buf_get_lines(0, current_row - 1, current_row, false)[1] or ""
+  local line = vim.api.nvim_buf_get_lines(buffer_id, current_row - 1, current_row, false)[1] or ""
 
   local matches = safe_regex_matcher(line)
 
@@ -798,8 +777,8 @@ end
 -- ENVIRONMENT DETECTION
 ------------------------------------------------------------------------------
 local function in_environment(env_name)
-  -- Early exit for extremely large files
-  local total_lines = vim.api.nvim_buf_line_count(0)
+  -- Early exit for large files
+  local total_lines = vim.api.nvim_buf_line_count(buffer_id)
   if total_lines > 10000 then
     return false
   end
@@ -809,6 +788,7 @@ local function in_environment(env_name)
 
   local cached_result = M.cache:get("environment", cache_key)
   if cached_result ~= nil then
+    -- Debug logging for cache hits
     if M.config.debug then
       vim.notify(
         string.format("Environment '%s' cache hit: %s", env_name, tostring(cached_result)),
@@ -830,14 +810,12 @@ local function in_environment(env_name)
 
   local last_start_marker = nil
   for line_num = current_row, 1, -1 do
-    local text = vim.api.nvim_buf_get_lines(0, line_num - 1, line_num, false)[1] or ""
+    local text = vim.api.nvim_buf_get_lines(buffer_id, line_num - 1, line_num, false)[1] or ""
 
     for _, pat in ipairs(start_patterns) do
       if text:find(pat, 1, true) then
-        -- if text:find(pat) then
         last_start_marker = line_num
-        -- Break the loop once a start marker is found
-        break
+        break -- Break after finding a start marker
       end
     end
 
@@ -852,7 +830,7 @@ local function in_environment(env_name)
   end
 
   for line_num = last_start_marker, vim.api.nvim_buf_line_count(0) do
-    local text = vim.api.nvim_buf_get_lines(0, line_num - 1, line_num, false)[1] or ""
+    local text = vim.api.nvim_buf_get_lines(buffer_id, line_num - 1, line_num, false)[1] or ""
 
     for _, pat in ipairs(end_patterns) do
       if text:find(pat, 1, true) then
@@ -915,7 +893,6 @@ end
 
 function M.is_in_sile_display_math()
   local current_row, current_col = get_cursor_pos()
-  local buffer_id = vim.api.nvim_get_current_buf()
   local cache_key = string.format("%d:%d", current_row, current_col)
 
   -- Check cache first
@@ -924,29 +901,28 @@ function M.is_in_sile_display_math()
     return cached_result
   end
 
-  -- Look for begin marker above current row
-  local begin_row = nil
+  -- Look for begin marker above the current row
+  local begin_row
   for row = current_row, 1, -1 do
-    local line = vim.api.nvim_buf_get_lines(0, row - 1, row, false)[1] or ""
+    local line = vim.api.nvim_buf_get_lines(buffer_id, row - 1, row, false)[1] or ""
     if line:match("\\begin%[mode=display%]{math}") then
       begin_row = row
       break
     end
   end
 
-  -- If no begin marker found, not in display math
+  -- Return false if no begin marker is found
   if not begin_row then
-    -- Store negative result in cache before returning
     M.cache:set("sile_display_math", cache_key, false)
     return false
   end
 
   -- Look for end marker below the last found begin marker
-  local end_row = nil
+  local end_row
   local found_end_marker = false
 
-  for row = begin_row, vim.api.nvim_buf_line_count(0) do
-    local line = vim.api.nvim_buf_get_lines(0, row - 1, row, false)[1] or ""
+  for row = begin_row, vim.api.nvim_buf_line_count(buffer_id) do
+    local line = vim.api.nvim_buf_get_lines(buffer_id, row - 1, row, false)[1] or ""
     if line:match("\\end{math}") then
       found_end_marker = true
       end_row = row
@@ -957,9 +933,7 @@ function M.is_in_sile_display_math()
   -- Check if the cursor is within the display math environment
   local result = begin_row <= current_row and (not found_end_marker or current_row <= end_row)
 
-  -- Store result in cache before returning
-  M.cache:set("sile_display_math", cache_key, result)
-
+  M.cache:set("sile_display_math", cache_key, result) -- Store result in cache
   return result
 end
 
@@ -968,10 +942,9 @@ end
 ------------------------------------------------------------------------------
 local function is_cursor_in_text_command()
   local current_row, current_col = get_cursor_pos()
-  local buffer_id = vim.api.nvim_get_current_buf()
   local cache_key = string.format("%d:%d", current_row, current_col)
 
-  -- Check cache
+  -- Check cache for result
   local cached_result = M.cache:get("text_command", cache_key)
   if cached_result ~= nil then
     return cached_result
@@ -982,7 +955,7 @@ local function is_cursor_in_text_command()
   local text_end = line:find("}")
 
   local result = text_start and text_end and text_start < current_col and current_col < text_end
-  M.cache:set("text_command", cache_key, result)
+  M.cache:set("text_command", cache_key, result) -- Store result in cache
   return result
 end
 
@@ -1006,24 +979,24 @@ vim.api.nvim_create_user_command("CheckCursorMathZone", function()
   end
 end, {})
 
--- Initialize with default configuration
+-- Initialize with default settings
 M.setup({
   cache_size = 500,
   eviction_strategy = "arc",
   incremental_parsing = {
     enabled = true,
     max_lines_for_full_parse = function()
-      local line_count = vim.api.nvim_buf_line_count(0)
-      return math.max(line_count, 1000) -- Minimum 1000 lines
+      local line_count = vim.api.nvim_buf_line_count(buffer_id)
+      return math.max(line_count, 1000) -- Minimum 1000 lines for full parse
     end,
-    partial_update_threshold = 50,
+    partial_update_threshold = 50, -- Lines for partial updates
   },
-  debug = false, -- Set to true to enable debug logging
+  debug = false, -- Enable debug logging
 })
 
 vim.api.nvim_create_user_command("DebugSileMath", function()
   local current_row, current_col = get_cursor_pos()
-  local line = vim.api.nvim_buf_get_lines(0, current_row - 1, current_row, false)[1] or ""
+  local line = vim.api.nvim_buf_get_lines(buffer_id, current_row - 1, current_row, false)[1] or ""
 
   print("SILE Math Debug")
   print("Current line:", line)
