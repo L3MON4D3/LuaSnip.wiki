@@ -1164,6 +1164,40 @@ And here are two of my snippets that use this function.
 
 ```
 
+### Going Further With Multisnippets
+
+Here is an example using multisnippets `ms` with a nice helper function to make the callback setup easier!
+
+```lua
+-- Helper function to easily setup the callback to add needed usings
+local function UsingInclude(includes)
+    return {
+        common_opts = {
+            callbacks = {
+                [-1] = {
+                    -- Write all includes to top of tile
+                    [events.pre_expand] = function()
+                        add_csharp_using_statement_if_needed(includes)
+                    end,
+                },
+            },
+        },
+    }
+end
+
+ms(
+    {
+        { trig = 'prime', snippetType = 'snippet', condition = nil },
+        { trig = 'prm', snippetType = 'autosnippet', condition = nil },
+    },
+    fmt([[Enumerable.Range(2, (int)Math.Sqrt({Range}) - 1).All(divisor => {RangeRep} % divisor != 0)]], {
+        Range = i(1, '100'),
+        RangeRep = rep(1),
+    }),
+    UsingInclude('System.Linq')
+)
+```
+
 ## Dotnet C# & F# - XML Code Comment
 
 Dotnet supports using a triple `///` comment to create a enhanced comment that uses XML formatting.
